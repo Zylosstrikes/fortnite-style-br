@@ -12,6 +12,7 @@ function show(t) {
   try { G.Audio.init(); G.Audio.play('click'); } catch (e) { }
 }
 function careerFill() {
+  if (G.Meta && G.Meta.renderCareer) return G.Meta.renderCareer();
   const l = G.levelFromXp(G.loadXp()); const nm = ($('nameInput').value || 'Player');
   $('careerBody').innerHTML = '<div class="cr-big"><b>' + nm.replace(/[<>&]/g, '') + '</b><span>Level ' + l.level + '</span></div><div class="cr-bar"><i style="width:' + (l.into / l.need * 100) + '%"></i></div><div class="lnote">' + l.into + ' / ' + l.need + ' XP to the next level. Earn XP by surviving, eliminating players and winning matches.</div>';
 }

@@ -451,3 +451,37 @@ body.touch #ctrlPill{display:none}
 @keyframes pingPulse { 50% { transform: rotate(45deg) scale(1.25); } }
 @media (max-width: 700px) { #compass { width: 240px; top: 48px; } #poiBanner { font-size: 24px; } }
 @media (max-width: 560px) { #compass { width: 220px; top: 122px; } #zoneDist { top: 152px; } #buffs { top: 170px; } }
+
+/* ---- Update 5 batch 5: settings, career, quests ---- */
+#fpsBox { position: fixed; left: 8px; top: 190px; z-index: 60; font: 700 11px ui-monospace, monospace; color: #9fffb0; background: #000a; padding: 2px 6px; border-radius: 4px; pointer-events: none; }
+@media (max-width: 560px) { #fpsBox { top: 118px; } }
+#topLeft, #topRight, #bottom, #matsBox, #stormBox { zoom: var(--hudS, 1); }
+body.nohints #ctrlPill, body.nohints #keyHints { display: none !important; }
+.lstabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+.lstabs button { flex: 1 1 auto; background: #ffffff14; color: #cfe3ff; border: 1px solid #ffffff2a; border-radius: 6px; padding: 5px 6px; font: 800 10px system-ui, sans-serif; letter-spacing: .5px; cursor: pointer; }
+.lstabs button.sel { background: #ffd23a; color: #1a1a1a; border-color: #ffd23a; }
+.lsgrp.hidden { display: none; }
+.lsreset { margin-top: 8px; opacity: .8; }
+
+.qlist li { position: relative; }
+.qlist .qbar { height: 5px; background: #ffffff1c; border-radius: 3px; margin: 5px 0 2px; overflow: hidden; }
+.qlist .qbar i { display: block; height: 100%; background: linear-gradient(90deg, #ffd23a, #ffef8a); position: static; }
+.qlist em { font-style: normal; font-size: 11px; opacity: .8; }
+.qlist li.qdone { opacity: .6; } .qlist li.qdone .qbar i { background: #6dff7a; }
+.crgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; margin: 10px 0; }
+.crgrid div { background: #ffffff10; border-radius: 6px; padding: 6px 8px; } .crgrid b { display: block; font-size: 17px; color: #fff; } .crgrid span { font-size: 10px; letter-spacing: .4px; opacity: .75; text-transform: uppercase; }
+#endExtra { margin: 8px auto 0; max-width: 560px; }
+#endExtra .exStats { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; } #endExtra .exStats div { background: #0006; padding: 4px 10px; border-radius: 6px; text-align: center; } #endExtra .exStats b { display: block; font-size: 18px; } #endExtra .exStats span { font-size: 10px; opacity: .75; letter-spacing: .5px; }
+#endExtra .exPB { margin-top: 6px; display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; } #endExtra .exPB span { background: #ffd23a; color: #222; font: 800 11px system-ui; padding: 3px 8px; border-radius: 10px; }
+#endExtra .exQ { margin-top: 8px; display: grid; gap: 4px; } #endExtra .exQ div { position: relative; background: #0006; border-radius: 6px; padding: 4px 8px; overflow: hidden; display: flex; justify-content: space-between; font-size: 12px; }
+#endExtra .exQ i { position: absolute; left: 0; bottom: 0; height: 3px; background: #ffd23a; } #endExtra .exQ div.d i { background: #6dff7a; } #endExtra .exQ b, #endExtra .exQ span { position: relative; }
+#subs { position: absolute; left: 50%; bottom: 210px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 3px; pointer-events: none; }
+#subs div { background: #000c; color: #fff; font: 700 13px system-ui, sans-serif; padding: 2px 10px; border-radius: 4px; animation: subIn .2s ease; }
+@keyframes subIn { from { opacity: 0; transform: translateY(4px); } }
+#cueRing { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; }
+#cueRing i { position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; border-radius: 50%; background: var(--c); box-shadow: 0 0 10px var(--c); transform: rotate(var(--a)) translateY(-150px); opacity: .85; animation: cueFade 1.1s ease-out forwards; }
+@keyframes cueFade { to { opacity: 0; } }
+@media (max-width: 560px) { #subs { bottom: 300px; } #cueRing i { transform: rotate(var(--a)) translateY(-110px); } }
+#end { overflow-y: auto; } #endExtra .exQ { max-height: 132px; overflow-y: auto; }
+@media (max-height: 700px) { #endExtra .exQ { max-height: 70px; } }
+#end { align-items: safe center; }

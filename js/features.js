@@ -178,7 +178,7 @@ function updateLlama(dt) {
 /* ================= XP ================= */
 G.awardXp = function (pl, win) {
   const st = pl.stats; const place = win ? 1 : st.placement; const before = G.loadXp();
-  const parts = [['Placement', Math.max(0, 36 - place) * 3], ['Eliminations', pl.kills * 25], ['Survival', Math.min(120, Math.floor((st.timeAlive || (G.time - st.born)) / 5))], ['Damage', Math.min(80, Math.round(st.dealt / 12))]]; if (win) parts.push(['Victory Royale', 150]);
+  const parts = [['Placement', Math.max(0, 36 - place) * 3], ['Eliminations', pl.kills * 25], ['Survival', Math.min(120, Math.floor((st.timeAlive || (G.time - st.born)) / 5))], ['Damage', Math.min(80, Math.round(st.dealt / 12))]]; if (win) parts.push(['Victory Royale', 150]); if (st.assists) parts.push(['Assists', st.assists * 10]); { const meta = G.Meta ? G.Meta.finish(pl, win) : null; if (meta && meta.qxp) parts.push(['Quests', meta.qxp]); }
   const gain = parts.reduce((s, p) => s + p[1], 0); const after = before + gain; G.saveXp(after); const lb = G.levelFromXp(before), la = G.levelFromXp(after);
   return { gain, parts, before, after, lb, la, levelUp: la.level > lb.level };
 };

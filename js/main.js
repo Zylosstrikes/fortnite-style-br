@@ -10,7 +10,7 @@ G.setLook = (y, p) => { yaw = y; pitch = p; };
 /* One look path for mouse, touch and arrow keys: sensitivity, invert-Y and pitch limit all live here. */
 const LS = G.settings; let lobbyYaw = 0, lobbyElev = 0;
 const pitchMax = () => LS.pitch * Math.PI / 180;
-function lookBy(dx, dy, base) { const z = G.scoped ? 0.35 : mouse.r ? 0.7 : 1, k = base * LS.sens * z; yaw -= dx * k; pitch = G.clamp(pitch - dy * k * (LS.invertY ? -1 : 1), -pitchMax(), pitchMax()); }
+function lookBy(dx, dy, base) { const z = G.scoped ? 0.35 * LS.adsSens / 0.7 : mouse.r ? LS.adsSens : 1, k = base * LS.sens * z; yaw -= dx * k; pitch = G.clamp(pitch - dy * k * (LS.invertY ? -1 : 1), -pitchMax(), pitchMax()); }
 G.lookBy = lookBy; G.onSettings = () => { pitch = G.clamp(pitch, -pitchMax(), pitchMax()); };
 let dragging = false, dragX = 0, dragY = 0, dragMoved = 0, dragT = 0, everLocked = false; const dragMode = () => NOLOCK || !!G.lockFailed || !$('c').requestPointerLock;
 window.addEventListener('error', e => { const b = $('errbox'); b.style.display = 'block'; b.textContent = 'Error: ' + e.message + ' (' + (e.filename || '').split('/').pop() + ':' + e.lineno + ')'; });
@@ -44,7 +44,7 @@ function init() {
   for (let i = 0; i < 44; i++) { const g = new T.Group(); const beam = new T.Mesh(beamGeo, new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.22, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide })); beam.position.y = 3.5; g.add(beam); const ring = new T.Mesh(new T.RingGeometry(0.5, 0.75, 20), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, side: T.DoubleSide, blending: T.AdditiveBlending, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; g.add(ring); const holder = new T.Group(); g.add(holder); g.visible = false; scene.add(g); lootViz.push({ g, beam, ring, holder, cur: null, icon: null }); }
   // build ghosts
   for (const t of ['wall', 'floor', 'ramp0', 'ramp1', 'ramp2', 'ramp3']) { const geo = t === 'wall' ? G.geo.wall : t === 'floor' ? G.geo.floor : G.geo.ramp[+t[4]]; const m = new T.Mesh(geo, G.previewOK); m.visible = false; scene.add(m); ghost[t] = m; }
-  G.UI.init(); bindInput(); if (detectTouch()) initTouch();
+  G.UI.init(); if (G.Meta) G.Meta.init(); bindInput(); if (detectTouch()) initTouch();
   resize();
 }
 function resize() { layoutTouch(); if (!renderer) return; renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
@@ -117,7 +117,7 @@ function pvRender(dt) {
 
 /* ================= match flow ================= */
 function startMatch() {
-  if (state.phase === 'playing') return; G.Audio.init(); G.Audio.stopMusic(); G.Audio.musicStop(); if (G.W5) G.W5.applyTOD(G.W5.pickTOD());
+  if (state.phase === 'playing') return; G.Audio.init(); G.Audio.stopMusic(); G.Audio.musicStop(); if (G.W5) G.W5.applyTOD(G.W5.pickTOD()); if (G.Meta) G.Meta.reset();
   const name = ($('nameInput').value || 'Player').trim().slice(0, 14) || 'Player'; localStorage.setItem('sf_name', name);
   const skin = playerSkin();
   G.time = 0; G._xpDone = false; G.Extras.llamaT = 45; G.Extras.llamaN = 0; const pl = G.player = G.createActor(name, true, skin); pl.stats.born = 0; G.view = pl;
@@ -467,7 +467,7 @@ function updateCamera(dt) {
       const r = G.World.raycast(head.x, head.y, head.z, dx / len, dy / len, dz / len, len + 0.25); const t = r.hit && r.t < len + 0.25 ? Math.max(0.35, r.t - 0.3) : len;
       camPos.set(head.x + dx / len * t, head.y + dy / len * t, head.z + dz / len * t); const gh = G.World.heightAt(camPos.x, camPos.z) + 0.45; if (camPos.y < gh) camPos.y = gh;
     }
-    const sh = G.FX.shake * 0.35; camera.position.set(camPos.x + (Math.random() - 0.5) * sh, camPos.y + (Math.random() - 0.5) * sh, camPos.z + (Math.random() - 0.5) * sh);
+    const sh = G.FX.shake * 0.35 * LS.shake; camera.position.set(camPos.x + (Math.random() - 0.5) * sh, camPos.y + (Math.random() - 0.5) * sh, camPos.z + (Math.random() - 0.5) * sh);
     // sprint: footfall-synced camera bob / sway / roll + a quick FOV kick when the sprint starts
     const sprinting = w === p && w.state === 'ground' && w.onGround && !w.vehicle && w.input.sprint && w.speedNow > 6 && !ads && !G.scoped;
     camFX.k += ((sprinting ? 1 : 0) - camFX.k) * Math.min(1, dt * 6); camFX.ph += dt * (w.speedNow || 0) * 1.9;
@@ -477,7 +477,7 @@ function updateCamera(dt) {
     const kd = Math.max(0, 1 - dt * 11); kick.p *= kd; kick.y *= kd; let swP = 0, swY = 0;
     if (G.scoped) { const amp = w.crouch ? 0.0012 : 0.0035; swP = Math.sin(G.time * 1.3) * amp; swY = Math.cos(G.time * 0.9) * amp * 1.3; }   // scope sway, steadier when crouched
     const rc = w.recoil || 0; camera.rotation.set(pitch + (w === p ? rc * 0.6 + kick.p : 0) + swP, yaw + (w === p ? kick.y : 0) + swY, Math.sin(camFX.ph) * 0.01 * camFX.k + (w.slideK || 0) * 0.05);
-    fovT = G.scoped ? it && G.WEAPONS[it.w].zoom : ads ? (ADS_FOV[it.w] || 58) : (w.state === 'freefall' ? 85 : w.input.sprint && w.speedNow > 6 ? 77 + 7 * camFX.kick : 72) + (w.slideK || 0) * 8;
+    fovT = G.scoped ? it && G.WEAPONS[it.w].zoom : ads ? (ADS_FOV[it.w] || 58) : (w.state === 'freefall' ? 85 : w.input.sprint && w.speedNow > 6 ? LS.fov + 5 + 7 * camFX.kick : LS.fov) + (w.slideK || 0) * 8;
     // aim point
     const dd = camDir(); const rr = G.World.raycast(camera.position.x, camera.position.y, camera.position.z, dd.x, dd.y, dd.z, 400); if (rr.hit) { aim.x = rr.x; aim.y = rr.y; aim.z = rr.z; } else { aim.x = camera.position.x + dd.x * 300; aim.y = camera.position.y + dd.y * 300; aim.z = camera.position.z + dd.z * 300; }
     // hide player model when scoped
@@ -564,8 +564,10 @@ function simStep(dt) {
 }
 G.simStep = simStep;
 
+let fpsN = 0, fpsT = 0;
 function frame(ts) {
   requestAnimationFrame(frame); const rawDt = (ts - lastT) / 1000 || 0.016, dt = Math.min(0.05, rawDt); lastT = ts; if (rawDt < 0.5) G.Q.tick(rawDt);
+  if (LS.fps) { fpsN++; fpsT += rawDt; if (fpsT >= 0.5) { const fb = $('fpsBox'); if (fb) fb.textContent = Math.round(fpsN / fpsT) + ' FPS · ' + ['LOW', 'MED', 'HIGH'][G.Q.level] + (G.Q.auto ? ' (auto)' : ''); fpsN = 0; fpsT = 0; } } // v5 FPS counter
   if (state.phase === 'loading') return;
   if (state.phase === 'lobby') { pvRender(dt); return; }
   if (!state.paused && !state.helpOpen) simStep(dt);

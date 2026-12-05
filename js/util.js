@@ -136,7 +136,7 @@ G.Audio = (function () {
       if (!ctx || muted) return; const dx = x - L.x, dz = z - L.z, dy = y - L.y; const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
       const md = maxD[name] || 100; if (d > md) return; const v = Math.pow(1 - d / md, 1.6) * (vol === undefined ? 1 : vol);
       const rx = Math.cos(L.yaw), rz = -Math.sin(L.yaw); const pan = d > 0.5 ? (dx * rx + dz * rz) / d : 0;
-      const f = S[name]; if (f) { bus = d > md * 0.42 ? far : sfx; try { f(v, pan, ex); } finally { bus = sfx; } }
+      if (G.Audio.onAt) G.Audio.onAt(name, x, y, z, d); const f = S[name]; if (f) { bus = d > md * 0.42 ? far : sfx; try { f(v, pan, ex); } finally { bus = sfx; } }
     },
     toggleMute() { muted = !muted; if (master) master.gain.value = muted ? 0 : 0.45 * VOL.master; return muted; },
     setVolumes(m, mu, s) { VOL.master = m; VOL.music = mu; VOL.sfx = s; if (!ctx) return; if (!muted) master.gain.value = 0.45 * m; mus.gain.value = mu; sfx.gain.value = s; },

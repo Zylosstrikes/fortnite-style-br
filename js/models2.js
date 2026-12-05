@@ -21,7 +21,7 @@ G.renderIcon = function (obj, size, rotY, rotX) {
     ir.render(iscene, icam); const url = ir.domElement.toDataURL('image/png'); iscene.remove(holder); return url;
   } catch (e) { return null; }
 };
-const iconURLs = {};
+const iconURLs = {}; { const _c2 = G.clearIconCaches; G.clearIconCaches = () => { for (const k in iconURLs) delete iconURLs[k]; if (_c2) _c2(); }; }
 G.itemIconURL = function (s) { // s: inventory slot or item
   if (!s) return null; let key, build;
   if (s.type === 'weapon' || s.kind === 'weapon') { key = 'w' + s.w + s.rarity; build = () => G.weaponModel(s.w, G.RARITY[s.rarity].hex); }

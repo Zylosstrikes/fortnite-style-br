@@ -56,7 +56,7 @@
   <div id="lobbySettings" class="panel2 hidden">
     <div class="ptitle">SETTINGS</div>
     <div class="row"><label><input type="checkbox" id="optShadow" checked> Shadows</label><label><input type="checkbox" id="optSound" checked> Sound</label></div>
-    <label class="lbl">LOOK / CAMERA</label>
+    <label class="lbl">GAME OPTIONS</label>
     <div id="lookSetLobby"></div>
     <button id="helpBtn" class="smallbtn">CONTROLS (H)</button>
     <div class="hint">Click PLAY, then click the game to capture the mouse (if the browser blocks that, just click &amp; drag to look). Press <b>H</b> anytime for controls.</div>
@@ -64,6 +64,7 @@
 </div>
 
 <!-- HUD -->
+<div id="fpsBox" style="display:none"></div>
 <div id="hud" class="hidden">
   <!-- top-left: minimap -->
   <div id="topLeft"><canvas id="mini" width="200" height="200"></canvas></div>
@@ -88,6 +89,8 @@
   <div id="prompt"></div>
   <div id="pieceHp" style="display:none"></div>
   <div id="buffs" style="display:none"></div>
+  <div id="subs"></div>
+  <div id="cueRing"></div>
   <div id="emoteMenu" class="hidden"><div class="emtitle">EMOTES <small>click or press 1-9, 0 · B / Esc to close</small></div><div id="emGrid"></div></div>
   <div id="ctrlPill" class="deskonly"><span id="cpFire"><kbd>LEFT CLICK</kbd><b>FIRE</b></span><span><kbd>RIGHT CLICK</kbd><b>AIM</b></span><span><kbd>E</kbd><b>INTERACT</b></span><span><kbd>R</kbd><b>RELOAD</b></span></div>
   <div id="statusTags"><div id="hideTag">HIDDEN IN BUSH</div><div id="campTag">CAMPFIRE — HEALING</div></div>
@@ -155,6 +158,7 @@
 <script src="js/features.js"></script>
 <script src="js/world5.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/meta5.js"></script>
 <script src="js/lobby.js"></script>
 <script src="js/lobbyui.js"></script>
 <script src="js/main.js"></script>

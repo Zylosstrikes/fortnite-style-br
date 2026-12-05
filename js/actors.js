@@ -121,9 +121,9 @@ G.startHeal = function (a) {
 G.damageActor = function (t, dmg, att, head, wname, dist) {
   if (!t.alive || t.state === 'bus') return; if (att && att.isBot) dmg *= att.dmgScale * (G.AI && G.AI.tune ? G.AI.tune().dmg : 1);
   dmg = Math.round(dmg); if (dmg <= 0) return; let rem = dmg, shPart = 0; const hadShield = t.shield > 0;
-  if (t.shield > 0) { const s = Math.min(t.shield, rem); t.shield -= s; rem -= s; shPart = s; } t.hp -= rem; t.stats.taken += dmg; t.lastHitT = G.time; t.lastAttacker = att;
+  if (t.shield > 0) { const s = Math.min(t.shield, rem); t.shield -= s; rem -= s; shPart = s; } const real = shPart + Math.min(rem, Math.max(0, t.hp)); t.hp -= rem; t.stats.taken += real; t.lastHitT = G.time; t.lastAttacker = att;
   const broke = hadShield && t.shield <= 0 && t.hp > 0; if (broke) { FX.burst(t.x, t.y + 1.3, t.z, 0x6ec6ff, 14, 6, 0.16, 0.5, 6); G.Audio.at('shieldbreak', t.x, t.y, t.z, t.isPlayer ? 1 : 0.8); G.hook('shieldbreak', t, att); }
-  if (att && att !== t) { att.stats.dealt += dmg; att.stats.hits++; if (t.rig && t.rig.hurtFlash) t.rig.hurtFlash(); if (att.isPlayer) { t.dmgBy = t.dmgBy || {}; t.dmgBy.p = G.time; G.hook('hitmarker', head, t.hp <= 0, dmg, broke); G.Audio.play(head ? 'headshot' : 'hit', 0.6 + Math.min(0.5, dmg / 120)); G.hook('dmgnum', t, dmg, head, shPart > 0 && rem <= 0); } }
+  if (att && att !== t) { att.stats.dealt += real; att.stats.hits++; if (t.rig && t.rig.hurtFlash) t.rig.hurtFlash(); if (att.isPlayer) { t.dmgBy = t.dmgBy || {}; t.dmgBy.p = G.time; G.hook('hitmarker', head, t.hp <= 0, dmg, broke); G.Audio.play(head ? 'headshot' : 'hit', 0.6 + Math.min(0.5, dmg / 120)); G.hook('dmgnum', t, dmg, head, shPart > 0 && rem <= 0); } }
   if (G.Anim && t.hp > 0 && G.time - (t.lastHitAnim || -9) > 0.3) { t.lastHitAnim = G.time; G.Anim.trigger(t, 'hit'); }
   if (t.isPlayer) { G.Audio.play('hurt'); if (att) G.hook('damaged', att, dmg); }
   else if (G.AI) G.AI.onHit(t, att);
@@ -395,7 +395,7 @@ G.surfaceAt = function (a, sb) { // footstep / impact surface under an actor
 const STEP_SND = { grass: 'step', sand: 'steps', wood: 'stepb', stone: 'stepst', metal: 'stepm', snow: 'stepsn', water: 'splash' };
 function startSlide(a) {
   const sp = Math.hypot(a.vx, a.vz) || 1, k = Math.max(sp * 1.28, 11.5) / sp; a.vx *= k; a.vz *= k;
-  a.slide = { t: 0, dx: a.vx / (sp * k), dz: a.vz / (sp * k), air: 0 }; a.slideCD = G.time + MV.slideCD + 0.9; a.emote = null;
+  G.hook('slide', a); a.slide = { t: 0, dx: a.vx / (sp * k), dz: a.vz / (sp * k), air: 0 }; a.slideCD = G.time + MV.slideCD + 0.9; a.emote = null;
   G.Audio.at('slide', a.x, a.y, a.z, a.isPlayer ? 1 : 0.6); for (let i = 0; i < 6; i++) FX.spawn(a.x, a.y + 0.1, a.z, a.vx * 0.8 + (Math.random() - 0.5) * 3, Math.random() * 2, a.vz * 0.8 + (Math.random() - 0.5) * 3, 0xb59a6a, 0.1, 0.4, 4); G.hook('slide', a);
 }
 function endSlide(a) { if (!a.slide) return; a.slide = null; }
@@ -497,7 +497,7 @@ G.updateActor = function (a, dt) {
     if (h.hp) a.hp = Math.min(Math.max(a.hp, (h.cap || 100) <= a.hp ? a.hp : 0), a.hp); // no-op guard
     if (h.hp) { const tgt = Math.min(h.cap || 100, ac.hp0 + h.hp); if (tgt > a.hp) a.hp = Math.min(tgt, Math.max(a.hp, ac.hp0 + (tgt - ac.hp0) * k)); }
     if (h.sh) { const tgt = Math.min(h.shcap || 100, ac.sh0 + h.sh); if (tgt > a.shield) a.shield = Math.min(tgt, Math.max(a.shield, ac.sh0 + (tgt - ac.sh0) * k)); }
-    if (ac.t >= ac.dur) { const s = a.inv[ac.slot]; if (s && s.type === 'heal') { s.n--; if (s.n <= 0) { a.inv[ac.slot] = null; if (a.sel === ac.slot) { a.sel = 0; G.updateHeld(a); } } } a.action = null; if (h.effect === 'lowgrav') { a.lowGravT = G.time + h.dur; G.Audio.at('boing', a.x, a.y, a.z, 0.7); G.hook('buff', a, 'Low gravity', h.dur); } if (a.isPlayer) G.hook('msg', h.name + ' used'); }
+    if (ac.t >= ac.dur) { const s = a.inv[ac.slot]; if (s && s.type === 'heal') { s.n--; if (s.n <= 0) { a.inv[ac.slot] = null; if (a.sel === ac.slot) { a.sel = 0; G.updateHeld(a); } } } a.action = null; G.hook('healed', a, Math.max(0, a.hp - ac.hp0) + Math.max(0, a.shield - ac.sh0)); if (h.effect === 'lowgrav') { a.lowGravT = G.time + h.dur; G.Audio.at('boing', a.x, a.y, a.z, 0.7); G.hook('buff', a, 'Low gravity', h.dur); } if (a.isPlayer) G.hook('msg', h.name + ' used'); }
   }
   if (a.swing > 0) { a.swing += dt; if (!a.swingHit && a.swing > 0.17) { a.swingHit = true; const fx = -Math.sin(a.yaw) * Math.cos(a.pitch), fy = Math.sin(a.pitch), fz = -Math.cos(a.yaw) * Math.cos(a.pitch); G.harvest(a, a.x, a.y + 1.4, a.z, fx, fy, fz); } if (a.swing > 0.44) a.swing = 0; }
   a.placeCD -= dt; if (a.hp < 0) a.hp = 0;

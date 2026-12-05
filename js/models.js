@@ -73,7 +73,7 @@ G.makeChest = function (style, rar) {
 };
 
 /* ---------- pickups visuals ---------- */
-const iconCache = {};
+const iconCache = {}; const _cic = G.clearIconCaches; G.clearIconCaches = () => { for (const k in iconCache) delete iconCache[k]; if (_cic) _cic(); };
 function flask(g, s, liquid, glass, o) { // round potion flask with cork and bubbles
   const gl = new T.Mesh(new T.SphereGeometry(0.2 * s, 14, 10), new T.MeshLambertMaterial({ color: glass, emissive: glass, emissiveIntensity: 0.18, transparent: true, opacity: 0.45 })); gl.scale.y = 0.92; g.add(gl);
   const lq = new T.Mesh(new T.SphereGeometry(0.17 * s, 14, 10, 0, 6.3, 0.6, 2.5), new T.MeshLambertMaterial({ color: liquid, emissive: liquid, emissiveIntensity: 0.55 })); g.add(lq);
