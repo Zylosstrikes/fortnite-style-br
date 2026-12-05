@@ -137,6 +137,7 @@ document.addEventListener('pointerlockchange', () => {
   if (state.phase === 'playing' && !locked && !state.mapOpen && !state.helpOpen && !state.ended && !G.touchOn && !NOLOCK && !G.lockFailed) { state.paused = true; $('pause').classList.remove('hidden'); }
   else if (locked) { state.paused = false; $('pause').classList.add('hidden'); }
 });
+G.hooks.land = function (a, imp) { if (a === G.view) camFX.dip = Math.min(0.5, (camFX.dip || 0) + imp * 0.025); };
 G.hooks.death = function (a, killer, wname) {
   if (!a.isPlayer) return; state.deathTime = G.time; state.killer = killer; $('busHint').style.display = 'none'; $('airHint').style.display = 'none';
   state.spec = (killer && killer.alive) ? killer : G.actors.find(x => x.alive) || null; G.UI.toast('ELIMINATED', 2500);
@@ -155,7 +156,7 @@ function winnerCheck() {
 
 /* ================= input ================= */
 const act = {
-  jump() { const a = G.player; if (!a.alive) return; if (a.state === 'bus') { if (G.bus.active) { G.jumpFromBus(a, G.bus); $('busHint').style.display = 'none'; } } else if (a.state === 'freefall') { a.openNow = true; } },
+  jump() { const a = G.player; if (!a.alive) return; if (a.state === 'ground') a.jumpBuf = G.time; if (a.state === 'bus') { if (G.bus.active) { G.jumpFromBus(a, G.bus); $('busHint').style.display = 'none'; } } else if (a.state === 'freefall') { a.openNow = true; } },
   interact() { interact(); },
   reload() { const a = G.player; if (a.alive && a.state === 'ground') G.startReload(a); },
   build(t) { const a = G.player; if (!a.alive || a.state !== 'ground' || a.vehicle) return; if (a.buildMode && a.buildType === t) { a.buildMode = false; } else { a.buildMode = true; a.buildType = t; a.action = null; a.reloading = 0; a.swing = 0; } G.updateHeld(a); G.Audio.play('click', 0.5); },
@@ -197,7 +198,7 @@ function bindInput() {
     if (emOpen) { if (e.code === 'KeyB' || e.code === 'Escape') openEmoteMenu(false); else if (/^Digit[0-9]$/.test(e.code)) { const n = EMN()[(+e.code[5] + 9) % 10]; if (n) { act.emote(n); openEmoteMenu(false); } } return; }
     switch (e.code) {
       case 'KeyB': openEmoteMenu(true); break;
-      case 'Space': act.jump(); break; case 'KeyE': act.interact(); break; case 'KeyR': act.reload(); break;
+      case 'Space': act.jump(); break; case 'KeyV': break; case 'KeyE': act.interact(); break; case 'KeyR': act.reload(); break;
       case 'KeyQ': act.build('wall'); break; case 'KeyF': act.build('floor'); break; case 'KeyZ': act.build('ramp'); break; case 'KeyC': act.build('roof'); break;
       case 'KeyG': act.mat(); break; case 'KeyX': act.edit(); break;
       case 'KeyT': act.emote('dance'); break; case 'KeyY': act.emote('wave'); break; case 'KeyU': act.emote('flex'); break; case 'KeyI': act.emote('spin'); break;
@@ -240,7 +241,7 @@ function bindInput() {
   initMapInput(); $('mapClose').onclick = () => toggleMap();
   initLobbyDrag();
   document.addEventListener('gesturestart', e => e.preventDefault()); document.addEventListener('dblclick', e => e.preventDefault());
-  document.addEventListener('touchmove', e => { if (e.touches.length > 1 || !(e.target.closest && e.target.closest('.lobby-left,.panel'))) e.preventDefault(); }, { passive: false });
+  document.addEventListener('touchmove', e => { if (e.touches.length > 1 || !(e.target.closest && e.target.closest('.lobby-left,.panel,.panel2,#chatLog,#notesBody'))) e.preventDefault(); }, { passive: false });
   $('optShadow').onchange = e => { G.shadowsOn = e.target.checked; G.Q.applied = -1; G.Q.apply(G.Q.level); };
   $('optSound').onchange = e => { if (G.Audio.muted === e.target.checked) G.Audio.toggleMute(); };
   const saved = localStorage.getItem('sf_name'); if (saved) $('nameInput').value = saved;
@@ -316,6 +317,7 @@ function initTouch() {
   mk(actions, 'jump', 'JUMP', '', P(13, 90, 54), { down: () => { keys.Space = true; act.jump(); }, up: () => { keys.Space = false; } });
   mk(actions, 'sprint', 'SPRINT', '', P(88, 70, 48), { down: () => { sprintL = !sprintL; sprintSync(); } });
   mk(actions, 'reload', 'RELOAD', '', P(148, 62, 48), { down: () => act.reload() });
+  mk(actions, 'crouch', 'CROUCH', '', P(148, 6, 48), { down: () => { touchCrouchEdge = true; const a = G.player; const sliding = a && a.speedNow > 6.4; touchCrouch = sliding ? touchCrouch : !touchCrouch; TB.crouch.classList.toggle('on', touchCrouch); G.haptic && G.haptic(12); } });
   mk(actions, 'build', 'BUILD', '', P(13, 154, 50), { down: () => { const a = G.player; if (!a || !a.alive) return; if (a.buildMode) act.build(a.buildType); else act.build(a.buildType || 'wall'); } });
   mk(actions, 'emote', 'EMOTE', '', P(148, 116, 44), { down: () => openEmotes(true) });
   mk(actions, 'use', '<b>E</b><span>USE</span>', 'ctx off', P(88, 126, 54), { down: () => act.interact() });
@@ -361,7 +363,7 @@ const setTxt = (id, html) => { const e = TB[id]; if (e && tsig['t' + id] !== htm
 function touchUpdate() {
   const a = G.player; if (!a) return; const alive = a.alive, ground = alive && a.state === 'ground', veh = ground && !!a.vehicle, onFoot = ground && !a.vehicle;
   const bus = alive && a.state === 'bus' && G.bus.active, fall = alive && a.state === 'freefall';
-  for (const id of ['fire', 'aim', 'reload', 'build', 'emote', 'sprint']) setOff(id, !onFoot);
+  for (const id of ['fire', 'aim', 'reload', 'build', 'emote', 'sprint', 'crouch']) setOff(id, !onFoot); if (TB.crouch) { TB.crouch.innerHTML = a.slide ? 'SLIDE' : 'CROUCH'; TB.crouch.classList.toggle('on', touchCrouch || !!a.slide); }
   setOff('jump', !onFoot);
   setOff('air', !(bus || fall)); if (bus) setTxt('air', 'DROP'); else if (fall) setTxt('air', 'GLIDE');
   const tg = promptTarget && !state.mapOpen && ground ? promptTarget : null; setOff('use', !tg);
@@ -429,7 +431,7 @@ function updateCamera(dt) {
     if (w !== p) { yaw = w.yaw; pitch = G.clamp(w.pitch, -1, 1); }
     const it = w.inv[w.sel]; const sniper = it && it.type === 'weapon' && G.WEAPONS[it.w].zoom; const ads = w === p && mouse.r && w.state === 'ground' && !w.buildMode && it && it.type === 'weapon' && !w.vehicle;
     G.scoped = !!(ads && sniper);
-    const d = camDir(); const eye = w.state === 'bus' ? 0 : (w.vehicle ? 2.1 : 1.65); let head;
+    const d = camDir(); const eye = w.state === 'bus' ? 0 : (w.vehicle ? 2.1 : 1.65 - 0.5 * (w.crouchK || 0) - 0.82 * (w.slideK || 0)); let head;
     if (w.state === 'bus') { head = { x: G.bus.x, y: G.bus.y + 6, z: G.bus.z }; const dist = 34; camPos.set(head.x - d.x * dist, head.y - d.y * dist + 4, head.z - d.z * dist); }
     else {
       head = { x: w.x, y: w.y + eye, z: w.z }; let dist = w.state === 'freefall' ? 7.5 : w.state === 'glide' ? 8 : w.vehicle ? 7 : w.buildMode ? 4.6 : ads ? 2.2 : 3.7; let sh = w.state === 'glide' || w.state === 'freefall' ? 0 : w.vehicle ? 0 : ads ? 0.55 : 0.95; if (G.scoped) { dist = 0.05; sh = 0; }
@@ -443,8 +445,9 @@ function updateCamera(dt) {
     camFX.k += ((sprinting ? 1 : 0) - camFX.k) * Math.min(1, dt * 6); camFX.ph += dt * (w.speedNow || 0) * 1.9;
     if (sprinting && !camFX.was) camFX.kick = 1; camFX.was = sprinting; camFX.kick = Math.max(0, camFX.kick - dt * 3);
     if (camFX.k > 0.01) { const k = camFX.k, sw = Math.sin(camFX.ph) * 0.035 * k; camera.position.y += (Math.abs(Math.cos(camFX.ph)) - 0.5) * 0.07 * k; camera.position.x += Math.cos(yaw) * sw; camera.position.z -= Math.sin(yaw) * sw; }
-    const rc = w.recoil || 0; camera.rotation.set(pitch + (w === p ? rc * 0.6 : 0), yaw, Math.sin(camFX.ph) * 0.01 * camFX.k);
-    fovT = G.scoped ? it && G.WEAPONS[it.w].zoom : ads ? 56 : (w.state === 'freefall' ? 85 : w.input.sprint && w.speedNow > 6 ? 77 + 7 * camFX.kick : 72);
+    camFX.dip = Math.max(0, (camFX.dip || 0) - dt * 1.6); camera.position.y -= Math.sin(Math.min(1, camFX.dip * 2) * Math.PI) * camFX.dip * 0.6;
+    const rc = w.recoil || 0; camera.rotation.set(pitch + (w === p ? rc * 0.6 : 0), yaw, Math.sin(camFX.ph) * 0.01 * camFX.k + (w.slideK || 0) * 0.05);
+    fovT = G.scoped ? it && G.WEAPONS[it.w].zoom : ads ? 56 : (w.state === 'freefall' ? 85 : w.input.sprint && w.speedNow > 6 ? 77 + 7 * camFX.kick : 72) + (w.slideK || 0) * 8;
     // aim point
     const dd = camDir(); const rr = G.World.raycast(camera.position.x, camera.position.y, camera.position.z, dd.x, dd.y, dd.z, 400); if (rr.hit) { aim.x = rr.x; aim.y = rr.y; aim.z = rr.z; } else { aim.x = camera.position.x + dd.x * 300; aim.y = camera.position.y + dd.y * 300; aim.z = camera.position.z + dd.z * 300; }
     // hide player model when scoped
@@ -464,6 +467,9 @@ function updatePlayer(dt) {
   const a = G.player; if (!a.alive) return; const inp = a.input;
   if (!a.vehicle) a.yaw = yaw; a.pitch = pitch;
   inp.f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0); inp.s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0); inp.sprint = !!(keys.ShiftLeft || keys.ShiftRight);
+  { const cr = !!keys.KeyV, edge = cr && !crPrev; crPrev = cr; if (edge && LS.crouchToggle) a.crouchTog = !a.crouchTog; if (edge || touchCrouchEdge) inp.crouchEdge = true; touchCrouchEdge = false;
+    inp.crouch = (LS.crouchToggle ? !!a.crouchTog : cr) || touchCrouch; if (inp.crouch && inp.sprint && !a.slide && a.speedNow < 6.4) inp.sprint = false; }
+  inp.jumpHeld = !!keys.Space;
   const it = a.inv[a.sel]; inp.ads = mouse.r && a.state === 'ground' && it && it.type === 'weapon' && !a.buildMode;
   if (a.emote && (inp.f || inp.s || keys.Space)) a.emote = null;
   if (a.state === 'ground' && !a.vehicle) { inp.jump = !!keys.Space; }
@@ -483,7 +489,7 @@ function updatePlayer(dt) {
   }
   mouse.lEdge = false; simTick++; if (fireRel) { fireRel = false; mouse.l = false; }
 }
-let ghostShown = null;
+let ghostShown = null, crPrev = false, touchCrouch = false, touchCrouchEdge = false;
 function updateGhost() {
   const a = G.player; for (const k in ghost) ghost[k].visible = false; ghostShown = null;
   if (!a.alive || !a.buildMode || a.state !== 'ground' || state.phase !== 'playing') return;

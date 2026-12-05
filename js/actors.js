@@ -111,7 +111,7 @@ G.startHeal = function (a) {
 
 /* ---------- damage / death ---------- */
 G.damageActor = function (t, dmg, att, head, wname) {
-  if (!t.alive || t.state === 'bus') return; if (att && att.isBot) dmg *= att.dmgScale;
+  if (!t.alive || t.state === 'bus') return; if (att && att.isBot) dmg *= att.dmgScale * (G.AI && G.AI.tune ? G.AI.tune().dmg : 1);
   dmg = Math.round(dmg); if (dmg <= 0) return; let rem = dmg;
   if (t.shield > 0) { const s = Math.min(t.shield, rem); t.shield -= s; rem -= s; } t.hp -= rem; t.stats.taken += dmg; t.lastHitT = G.time; t.lastAttacker = att;
   if (att && att !== t) { att.stats.dealt += dmg; att.stats.hits++; if (att.isPlayer) { G.hook('hitmarker', head, t.hp <= 0, dmg); G.Audio.play(head ? 'headshot' : 'hit', 0.8); G.hook('dmgnum', t, dmg, head); } }
@@ -121,7 +121,7 @@ G.damageActor = function (t, dmg, att, head, wname) {
   if (t.hp <= 0) G.killActor(t, att, wname || 'weapon');
 };
 G.killActor = function (a, killer, wname) {
-  if (!a.alive) return; a.alive = false; a.hp = 0; a.shield = 0; a.action = null; a.state = 'dead'; a.deadT = 0; if (a.vehicle) G.exitVehicle(a, true);
+  if (!a.alive) return; a.alive = false; a.hp = 0; a.shield = 0; a.action = null; a.slide = null; a.mantle = null; a.crouch = false; a.state = 'dead'; a.deadT = 0; if (a.vehicle) G.exitVehicle(a, true);
   a.stats.placement = G.aliveCount() + 1; a.stats.timeAlive = G.time - a.stats.born;
   // drop loot
   for (let i = 1; i < 6; i++) { const s = a.inv[i]; if (s) G.dropAt(itemOf(s), a.x, a.y + 0.2, a.z); }
@@ -162,7 +162,7 @@ G.tryFire = function (a, tx, ty, tz) {
   if (it.mag <= 0) { a.fireCD = 0.3; if (a.ammo[Wp.ammo] > 0) G.startReload(a); else if (a.isPlayer) { G.Audio.play('empty'); G.hook('msg', 'Out of ' + G.AMMO[Wp.ammo].name.toLowerCase()); } return false; }
   it.mag--; a.fireCD = 1 / (Wp.rate * (1 + 0.025 * it.rarity)); a.stats.shots++; a.lastShotT = G.time; if (G.Anim) G.Anim.shoot(a);
   const m = G.muzzle(a, _mz); let dx = tx - m.x, dy = ty - m.y, dz = tz - m.z; const dl = Math.hypot(dx, dy, dz) || 1; dx /= dl; dy /= dl; dz /= dl;
-  const mv = Math.min(1, a.speedNow / 7), spread = Wp.spread * (1 + a.bloom * 1.2) * (1 + mv * 0.9) * (a.input.ads ? 0.55 : 1) * (a.isBot ? (a.ai ? a.ai.spreadMul : 1) : 1);
+  const mv = Math.min(1, a.speedNow / 7), spread = Wp.spread * (1 + a.bloom * 1.2) * (1 + mv * 0.9) * (a.input.ads ? 0.55 : 1) * (a.isBot ? (a.ai ? a.ai.spreadMul : 1) : 1) * (a.slide ? 1.35 : a.crouch ? 0.75 : 1) * (a.onGround === false ? 1.5 : 1);
   a.bloom = Math.min(1, a.bloom + 0.12); a.rig.flash.visible = true; a.flashT = 0.05; a.recoil = (a.recoil || 0) + (Wp.rocket ? 0.1 : it.w === 'sniper' ? 0.09 : it.w === 'shotgun' ? 0.07 : 0.018);
   G.Audio.at(Wp.rocket ? 'rocket' : it.w, a.x, a.y, a.z, a.isPlayer ? 0.9 : 1);
   // basis
@@ -287,7 +287,7 @@ G.spawnVehicles = function () {
   const cols = [0xff5a3a, 0x3fa0ff, 0xffd83a, 0x5ad65a, 0xb45cff, 0x2ec4b6];
   G.World.vehicleSpawns.slice(0, 12).forEach((s, i) => { const m = G.makeCar(cols[i % cols.length]); const v = { x: s.x, z: s.z, y: G.World.heightAt(s.x, s.z), yaw: s.yaw, speed: 0, vy: 0, mesh: m, driver: null, pitch: 0, roll: 0 }; m.position.set(v.x, v.y, v.z); m.rotation.y = v.yaw; G.scene.add(m); G.vehicles.push(v); });
 };
-G.enterVehicle = function (a, v) { if (v.driver || !a.alive) return; v.driver = a; a.vehicle = v; a.state = 'ground'; a.action = null; a.buildMode = false; a.sel = 0; G.updateHeld(a); if (a.isPlayer) { G.Audio.engineStart(); G.hook('msg', 'Driving — WASD, SHIFT boost, E to exit'); } };
+G.enterVehicle = function (a, v) { if (v.driver || !a.alive) return; v.driver = a; a.vehicle = v; a.state = 'ground'; a.action = null; a.slide = null; a.mantle = null; a.crouch = false; a.buildMode = false; a.sel = 0; G.updateHeld(a); if (a.isPlayer) { G.Audio.engineStart(); G.hook('msg', 'Driving — WASD, SHIFT boost, E to exit'); } };
 G.exitVehicle = function (a, silent) {
   const v = a.vehicle; if (!v) return; v.driver = null; a.vehicle = null; const sx = Math.cos(v.yaw), sz = -Math.sin(v.yaw);
   a.x = v.x + sx * 2.2; a.z = v.z + sz * 2.2; a.y = G.World.groundY(a.x, a.z, v.y + 1, 1.5); a.vx = a.vy = a.vz = 0; if (a.isPlayer) G.Audio.engineStop();
@@ -318,38 +318,87 @@ function updateVehicle(v, dt) {
 }
 
 /* ================= Per-frame actor update ================= */
-const WALK = 5.6, SPRINT = 8.2;
+const WALK = 5.6, SPRINT = 8.2, CROUCH = 3.1;
+/* movement tuning (v5): crouch, slide, mantle, coyote time, jump buffer, variable jump height, fall damage */
+const MV = G.MOVE = { coyote: 0.12, buffer: 0.14, slideCD: 0.6, slideMin: 4.2, slideMax: 16, slideFric: 5.2, slideSlope: 15, fallV: 23.5, fallK: 3.0, mantleMin: 0.7, mantleMax: 2.35 };
+G.surfaceAt = function (a, sb) { // footstep / impact surface under an actor
+  if (sb) { const m = sb.piece ? sb.piece.mat : sb.mat; return m === 'metal' ? 'metal' : m === 'stone' ? 'stone' : 'wood'; }
+  if (a.inWater) return 'water'; if (a.y < 3.2) return 'sand'; if (a.y > 46) return 'snow';
+  for (const p of G.POIS) if (p.snow && Math.abs(a.x - p.x) < p.r * 1.3 && Math.abs(a.z - p.z) < p.r * 1.3) return 'snow';
+  return 'grass';
+};
+const STEP_SND = { grass: 'step', sand: 'steps', wood: 'stepb', stone: 'stepst', metal: 'stepm', snow: 'stepsn', water: 'splash' };
+function startSlide(a) {
+  const sp = Math.hypot(a.vx, a.vz) || 1, k = Math.max(sp * 1.28, 11.5) / sp; a.vx *= k; a.vz *= k;
+  a.slide = { t: 0, dx: a.vx / (sp * k), dz: a.vz / (sp * k), air: 0 }; a.slideCD = G.time + MV.slideCD + 0.9; a.emote = null;
+  G.Audio.at('slide', a.x, a.y, a.z, a.isPlayer ? 1 : 0.6); for (let i = 0; i < 6; i++) FX.spawn(a.x, a.y + 0.1, a.z, a.vx * 0.8 + (Math.random() - 0.5) * 3, Math.random() * 2, a.vz * 0.8 + (Math.random() - 0.5) * 3, 0xb59a6a, 0.1, 0.4, 4); G.hook('slide', a);
+}
+function endSlide(a) { if (!a.slide) return; a.slide = null; }
+function tryMantle(a, Wd) {
+  if (a.mantle || a.vehicle || a.emote || a.input.f <= 0.3) return false; const fx = -Math.sin(a.yaw), fz = -Math.cos(a.yaw);
+  if (!Wd.resolveXZ(a.x + fx * 0.5, a.z + fz * 0.5, a.y, 0.38, 1.8).hit) return false;   // nothing in front
+  const px = a.x + fx * 0.8, pz = a.z + fz * 0.8, top = Wd.groundY(px, pz, a.y, MV.mantleMax), rise = top - a.y;
+  if (rise < MV.mantleMin || rise > MV.mantleMax) return false;
+  if (Wd.resolveXZ(px, pz, top + 0.05, 0.3, 1.7).hit || Wd.ceilingAt(px, pz, top + 1.8) < top + 1.75) return false;   // no room on top
+  a.mantle = { t: 0, dur: 0.24 + rise * 0.06, x0: a.x, y0: a.y, z0: a.z, x1: px, y1: top + 0.02, z1: pz }; a.slide = null; a.vx = a.vy = a.vz = 0;
+  G.Audio.at('mantle', a.x, a.y, a.z, a.isPlayer ? 1 : 0.5); G.hook('mantle', a); return true;
+}
 function groundMove(a, dt) {
-  const inp = a.input; let spd = inp.sprint ? SPRINT : WALK; if (a.inWater) spd *= 0.55; if (inp.ads) spd *= 0.65; if (a.action && a.action.type === 'heal') spd *= 0.8; if (a.emote) spd = 0;
+  const inp = a.input, Wd = G.World;
+  // ----- mantle in progress: scripted arc onto the ledge
+  if (a.mantle) { const m = a.mantle; m.t += dt; const k = Math.min(1, m.t / m.dur), e = k * k * (3 - 2 * k), up = Math.min(1, k * 1.6);
+    a.x = G.lerp(m.x0, m.x1, e); a.z = G.lerp(m.z0, m.z1, e); a.y = G.lerp(m.y0, m.y1, up * up * (3 - 2 * up)); a.vx = a.vz = a.vy = 0; a.speedNow = 0;
+    if (k >= 1) { a.mantle = null; a.onGround = true; a.lastGroundT = G.time; } return; }
+  // ----- crouch / slide
+  if (inp.crouchEdge) { inp.crouchEdge = false; if (a.onGround && !a.slide && a.speedNow > 6.4 && !a.emote && !a.inWater && !a.action && G.time > (a.slideCD || 0)) startSlide(a); }
+  const ceilLow = Wd.ceilingAt(a.x, a.z, a.y + 1.2) < a.y + 1.85;   // can't stand up under a low ceiling
+  a.crouch = !!a.slide || ((!!inp.crouch || (a.crouch && ceilLow)) && a.onGround !== undefined && !a.vehicle);
+  let spd = a.crouch ? CROUCH : inp.sprint ? SPRINT : WALK; if (a.inWater) spd *= 0.55; if (inp.ads) spd *= a.crouch ? 0.85 : 0.65; if (a.action && a.action.type === 'heal') spd *= 0.8; if (a.emote) spd = 0;
   let f = a.emote ? 0 : inp.f, s = a.emote ? 0 : inp.s; const l = Math.hypot(f, s); if (l > 1) { f /= l; s /= l; }
   const sy = Math.sin(a.yaw), cy = Math.cos(a.yaw); const wx = (-sy * f + cy * s) * spd, wz = (-cy * f - sy * s) * spd;
-  const k = Math.min(1, dt * (a.onGround ? 14 : 3)); a.vx += (wx - a.vx) * k; a.vz += (wz - a.vz) * k;
-  const Wd = G.World;
+  if (a.slide) {
+    const sl = a.slide; sl.t += dt; let sp = Math.hypot(a.vx, a.vz);
+    const hA = Wd.groundY(a.x + sl.dx * 0.9, a.z + sl.dz * 0.9, a.y, 0.6), slope = G.clamp((a.y - hA) / 0.9, -0.8, 0.8);   // + = downhill
+    sp += (slope * MV.slideSlope - MV.slideFric) * dt; sp = Math.min(MV.slideMax, sp);
+    const st = -s * 1.1 * dt, c = Math.cos(st), sn = Math.sin(st), ndx = sl.dx * c - sl.dz * sn, ndz = sl.dx * sn + sl.dz * c; sl.dx = ndx; sl.dz = ndz;   // gentle steering
+    a.vx = sl.dx * sp; a.vz = sl.dz * sp; sl.air = a.onGround ? 0 : sl.air + dt;
+    if (sp < MV.slideMin || sl.air > 0.3 || a.inWater || (sl.t > 1.8 && slope < 0.12)) endSlide(a);
+    if (a.onGround && Math.random() < dt * 22) FX.spawn(a.x + sl.dx * 0.3, a.y + 0.05, a.z + sl.dz * 0.3, a.vx * 0.85 + (Math.random() - 0.5) * 1.5, 0.6 + Math.random() * 0.8, a.vz * 0.85 + (Math.random() - 0.5) * 1.5, 0xb59a6a, 0.09, 0.4, 3);   // dust rides along so the camera never flies through it
+  } else { const k = Math.min(1, dt * (a.onGround ? 14 : 4)); a.vx += (wx - a.vx) * k; a.vz += (wz - a.vz) * k; }
   // slope-limited axis moves
   for (let ax = 0; ax < 2; ax++) {
     const d = (ax === 0 ? a.vx : a.vz) * dt; if (d === 0) continue; const nx = a.x + (ax === 0 ? d : 0), nz = a.z + (ax === 1 ? d : 0);
-    if (a.onGround) { const g = Wd.groundY(nx, nz, a.y, 0.6); if (!Wd.support && g - a.y > 1.25 * Math.abs(d) + 0.06) continue; }
+    if (a.onGround) { const g = Wd.groundY(nx, nz, a.y, 0.6); if (!Wd.support && g - a.y > 1.25 * Math.abs(d) + 0.06) { if (a.slide) endSlide(a); continue; } }
     a.x = nx; a.z = nz;
   }
-  const o = Wd.resolveXZ(a.x, a.z, a.y, 0.38, 1.8); a.x = o.x; a.z = o.z;
+  const o = Wd.resolveXZ(a.x, a.z, a.y, 0.38, a.crouch ? 1.25 : 1.8); if (o.hit && a.slide) { a.vx *= 0.5; a.vz *= 0.5; } a.x = o.x; a.z = o.z;
   const r2 = Math.hypot(a.x, a.z); if (r2 > 470) { a.x *= 470 / r2; a.z *= 470 / r2; }
-  if (inp.jump && a.onGround && !a.emote) { a.vy = 8.4; a.onGround = false; inp.jump = false; G.Audio.at('jump', a.x, a.y, a.z, 0.4); } inp.jump = false;
+  // ----- jump: coyote time + input buffer + variable height (release early = shorter hop)
+  if (a.onGround) { a.lastGroundT = G.time; a.jumped = false; }
+  const buffered = a.jumpBuf && G.time - a.jumpBuf < MV.buffer, canJump = (a.onGround || (G.time - (a.lastGroundT || -9) < MV.coyote && !a.jumped && a.vy <= 0.5)) && !a.emote && !ceilLow;
+  if ((inp.jump || buffered) && canJump) { a.vy = a.slide ? 7.6 : 8.4; a.onGround = false; a.jumped = true; a.jumpBuf = 0; inp.jump = false; endSlide(a); a.crouch = false; G.Audio.at('jump', a.x, a.y, a.z, 0.4); }
+  inp.jump = false;
+  if (a.jumped && a.vy > 3.2 && inp.jumpHeld === false) a.vy = 3.2;
+  if (!a.onGround && a.vy < 3 && tryMantle(a, Wd)) return;
   a.vy -= 24 * dt; const ny = a.y + a.vy * dt;
   if (a.vy > 0) { const c = Wd.ceilingAt(a.x, a.z, a.y + 1.8); if (c < ny + 1.8) { a.vy = 0; } else a.y = ny; if (a.vy !== 0) a.onGround = false; }
   else {
     const g = Wd.groundY(a.x, a.z, a.y, 0.6);
     if (ny <= g || (a.onGround && a.y - g < 0.5 && ny - g < 0.5)) {
-      if (!a.onGround && a.vy < -22) { const dmg = Math.round((-a.vy - 22) * 3.2); if (dmg > 0) G.damageActor(a, dmg, null, false, 'Fall'); }
-      if (!a.onGround && a.vy < -6) { if (g < G.WATER_Y) { G.Audio.at('splash', a.x, a.y, a.z); FX.burst(a.x, g, a.z, 0x9fe0ff, 8, 5, 0.2, 0.5, 8); } }
-      a.y = g; a.vy = 0; a.onGround = true;
+      const imp = -a.vy, water = g < G.WATER_Y && !Wd.support;
+      if (!a.onGround && imp > MV.fallV && !water && !a.autoGlide) { const dmg = Math.round((imp - MV.fallV) * MV.fallK); if (dmg > 0) G.damageActor(a, dmg, null, false, 'Fall'); }
+      if (!a.onGround && imp > 6) { if (water) { G.Audio.at('splash', a.x, a.y, a.z); FX.burst(a.x, g, a.z, 0x9fe0ff, 8, 5, 0.2, 0.5, 8); } else G.Audio.at(STEP_SND[G.surfaceAt(a, Wd.support)] || 'step', a.x, a.y, a.z, Math.min(1.2, imp / 10)); }
+      if (!a.onGround && imp > 9) G.hook('land', a, imp);
+      a.y = g; a.vy = 0; a.onGround = true; a.lastGroundT = G.time;
     } else { a.y = ny; a.onGround = false; }
   }
   a.inWater = a.onGround && !Wd.support && Wd.heightAt(a.x, a.z) < G.WATER_Y - 0.1;
   a.speedNow = Math.hypot(a.vx, a.vz);
-  // footsteps
-  if (a.onGround && a.speedNow > 2.5) { a.stepT -= dt * (a.speedNow / 5.6); if (a.stepT <= 0) { a.stepT = 0.42; if (a.inWater) G.Audio.at('splash', a.x, a.y, a.z, 0.4); else G.Audio.at(Wd.support ? 'stepb' : a.y < 3.2 ? 'steps' : 'step', a.x, a.y, a.z, a.isPlayer ? 0.8 : 0.6); } }
+  // footsteps (surface aware, quieter when crouched)
+  if (a.onGround && a.speedNow > 2.2 && !a.slide) { a.stepT -= dt * (a.speedNow / 5.6); if (a.stepT <= 0) { a.stepT = a.crouch ? 0.55 : 0.42; const sf = G.surfaceAt(a, Wd.support); a.surface = sf; G.Audio.at(STEP_SND[sf] || 'step', a.x, a.y, a.z, (a.isPlayer ? 0.8 : 0.6) * (a.crouch ? 0.45 : 1)); } }
   if (a.y < -30) G.killActor(a, null, 'Fall');
 }
+G.startSlide = startSlide;
 G.updateActor = function (a, dt) {
   const r = a.rig;
   if (!a.alive) { a.deadT += dt; animate(a, dt); if (a.deadT > 8) r.root.visible = false; return; }
@@ -364,7 +413,7 @@ G.updateActor = function (a, dt) {
     const tvy = gl ? -9 : (inp.f > 0 ? -58 : -48) + (inp.f < 0 ? 12 : 0); a.vy += (tvy - a.vy) * Math.min(1, dt * (gl ? 2.5 : 1.2));
     a.x += a.vx * dt; a.z += a.vz * dt; a.y += a.vy * dt; const r2 = Math.hypot(a.x, a.z); if (r2 > 520) { a.x *= 520 / r2; a.z *= 520 / r2; }
     const g = G.World.groundY(a.x, a.z, a.y, 0.6); a.onGround = false; a.speedNow = Math.hypot(a.vx, a.vz);
-    if (a.y <= g + 0.05) { a.y = g; a.state = 'ground'; a.vy = 0; a.glideOpen = false; a.autoGlide = false; r.glider.visible = false; r.lean.rotation.x = 0; a.vx *= 0.3; a.vz *= 0.3; G.Audio.at('step', a.x, a.y, a.z, 1); a.onGround = true; G.hook('landed', a); }
+    if (a.y <= g + 0.05) { a.y = g; a.state = 'ground'; a.vy = 0; a.glideOpen = false; a.autoGlide = false; r.glider.visible = false; r.lean.rotation.x = 0; a.vx *= 0.3; a.vz *= 0.3; G.Audio.at('step', a.x, a.y, a.z, 1); a.onGround = true; a.landedAt = G.time; G.hook('landed', a); }
     else if (a.state === 'freefall' && (a.openNow || (a.isBot && a.y - g < a.openAlt)) && a.y - g > 6) { openGlider(a); }
     else if (a.state === 'freefall' && a.y - g < 70 && a.isPlayer) openGlider(a);
     a.stats.dist += Math.hypot(a.x - px, a.z - pz); animate(a, dt); return;
@@ -440,7 +489,24 @@ function animateProc(a, dt) {
   else if (a.action) { E[0].rotation.x = 1.3; E[1].rotation.x = 1.3; }
   r.head.rotation.x = G.clamp((a.pitch || 0) * 0.5, -0.5, 0.5);
 }
-function animate(a, dt) { animateProc(a, dt); if (G.Anim) G.Anim.update(a, dt); }
+/* v5: crouch (additive), slide and mantle (blended full-body poses) layered on top of the clips / procedural pose */
+const PE = new T.Euler(), PQ = new T.Quaternion();
+function poseTo(j, x, y, z, w) { PE.set(x, y, z); PQ.setFromEuler(PE); j.quaternion.slerp(PQ, w); }
+function posePost(a, dt) {
+  const r = a.rig; if (!r || !r.knees || !a.alive || r.lod > 1) { if (a) a.crouchK = 0; return; }
+  const ground = a.state === 'ground' && !a.vehicle && !a.emote;
+  const tc = ground && a.crouch && !a.slide ? 1 : 0, ts = ground && a.slide ? 1 : 0, tm = ground && a.mantle ? 1 : 0;
+  a.crouchK = (a.crouchK || 0) + (tc - (a.crouchK || 0)) * Math.min(1, dt * 12); a.slideK = (a.slideK || 0) + (ts - (a.slideK || 0)) * Math.min(1, dt * 14); a.mantleK = (a.mantleK || 0) + (tm - (a.mantleK || 0)) * Math.min(1, dt * 18);
+  const c = a.crouchK, s = a.slideK, m = a.mantleK;
+  if (c > 0.01) { for (let i = 0; i < 2; i++) { r.legs[i].rotateX(1.05 * c); r.knees[i].rotateX(-1.85 * c); } r.lean.rotateX(-0.22 * c); r.m.position.y -= 0.36 * c; }
+  if (s > 0.01) { const sw = Math.sin(G.time * 18) * 0.04;
+    poseTo(r.legs[0], 1.45, 0, 0.08, s); poseTo(r.knees[0], -0.12, 0, 0, s); poseTo(r.legs[1], 0.55, 0, -0.18, s); poseTo(r.knees[1], -2.0, 0, 0, s);
+    poseTo(r.lean, 0.5 + sw, 0.18, 0, s); poseTo(r.arms[0], 0.5, 0, 1.15, s); poseTo(r.elbows[0], 0.4, 0, 0, s); r.arms[1].rotateX(-0.5 * s); r.m.position.y -= 0.62 * s; }   // right arm counter-rotates so a held gun stays level
+  if (m > 0.01) { const k = a.mantle ? Math.min(1, a.mantle.t / a.mantle.dur) : 1, reach = 2.9 - 1.8 * k;
+    poseTo(r.arms[0], reach, 0, 0.25, m); poseTo(r.arms[1], reach, 0, -0.25, m); poseTo(r.elbows[0], 0.3 + k * 0.6, 0, 0, m); poseTo(r.elbows[1], 0.3 + k * 0.6, 0, 0, m);
+    poseTo(r.legs[0], 0.9 * k, 0, 0, m); poseTo(r.knees[0], -1.6 * k, 0, 0, m); poseTo(r.legs[1], 0.2, 0, 0, m); poseTo(r.knees[1], -0.8, 0, 0, m); poseTo(r.lean, -0.35 * (1 - k), 0, 0, m); }
+}
+function animate(a, dt) { animateProc(a, dt); if (G.Anim) G.Anim.update(a, dt); posePost(a, dt); }
 G.animateRig = animate;
 
 /* ================= update all ================= */

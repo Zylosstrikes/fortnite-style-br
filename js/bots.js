@@ -7,6 +7,9 @@ const WS = { ar: 10, smg: 8, shotgun: 8, sniper: 6, rocket: 5, pistol: 4, dual: 
 const EFF = { ar: 75, smg: 42, pistol: 42, dual: 40, shotgun: 22, sniper: 130, rocket: 60 };
 const PREF = { ar: 28, smg: 18, pistol: 22, dual: 20, shotgun: 9, sniper: 60, rocket: 34 };
 const yawTo = (dx, dz) => Math.atan2(-dx, -dz);
+/* v5 bot tuning: difficulty setting (Easy / Normal / Hard) x a match ramp (bots start sloppier and sharpen as the storm closes) */
+const DIFF = { acc: [1.5, 1, 0.78], react: [1.45, 1, 0.8], dmg: [0.72, 1, 1.15], build: [0.45, 1, 1.35] };
+AI.tune = function () { const d = (G.settings && G.settings.botDiff !== undefined) ? G.settings.botDiff : 1, ramp = G.clamp((G.time || 0) / 420, 0, 1); return { acc: DIFF.acc[d] * G.lerp(1.5, 1, ramp), react: DIFF.react[d] * G.lerp(1.25, 1, ramp), dmg: DIFF.dmg[d] * G.lerp(0.8, 1, ramp), build: DIFF.build[d], d, ramp }; };
 function turn(a, y, dt, rate) { const d = G.angDiff(a.yaw, y); a.yaw += G.clamp(d, -rate * dt, rate * dt); }
 function weaponsOf(a) { const o = []; for (let i = 1; i < 6; i++) { const s = a.inv[i]; if (s && s.type === 'weapon') o.push(i); } return o; }
 function hasAmmoWeapon(a) { return weaponsOf(a).some(i => { const s = a.inv[i], W = G.WEAPONS[s.w]; return s.mag > 0 || a.ammo[W.ammo] > 0; }); }
@@ -22,10 +25,10 @@ function lootValue(a, l) {
 AI.init = function (a, bus, pois) {
   const skill = G.rand(0.35, 1); const tgtPoi = Math.random() < 0.85 ? G.pick(pois) : null;
   let tx, tz; if (tgtPoi) { const ang = Math.random() * 6.28, r = Math.random() * tgtPoi.r * 0.6; tx = tgtPoi.x + Math.cos(ang) * r; tz = tgtPoi.z + Math.sin(ang) * r; } else { const ang = Math.random() * 6.28, r = Math.random() * 380; tx = Math.cos(ang) * r; tz = Math.sin(ang) * r; }
-  a.ai = { mode: 'bus', skill, spreadMul: 2.0 - skill * 1.3, tx, tz, jumpDist: G.rand(120, 240), path: [], pi: 0, enemy: null, lastSeen: 0, react: 0, strafe: 1, strafeT: 0, stuckT: 0, stuckN: 0, lx: 0, lz: 0, avoidUntil: 0, avoidOff: 0, steerYaw: 0, steerT: 0, buildCD: 0, senseT: Math.random() * 0.3, target: null, tgtT: 0, wander: null, harvest: null, healing: false, emoteT: 0, ex: 0, ez: 0, ewY: 0, los: false, wpnT: 0, idle: 0 };
-  a.dmgScale = 0.7 + skill * 0.2; a.openAlt = G.rand(70, 140);
+  a.ai = { mode: 'bus', skill, spreadMul: 2.4 - skill * 1.1, burst: 0, pauseT: 0, spotShots: 0, builds: [], tx, tz, jumpDist: G.rand(120, 240), path: [], pi: 0, enemy: null, lastSeen: 0, react: 0, strafe: 1, strafeT: 0, stuckT: 0, stuckN: 0, lx: 0, lz: 0, avoidUntil: 0, avoidOff: 0, steerYaw: 0, steerT: 0, buildCD: 0, senseT: Math.random() * 0.3, target: null, tgtT: 0, wander: null, harvest: null, healing: false, emoteT: 0, ex: 0, ez: 0, ewY: 0, los: false, wpnT: 0, idle: 0 };
+  a.dmgScale = 0.55 + skill * 0.15; a.openAlt = G.rand(70, 140);
 };
-AI.onHit = function (t, att) { if (!t.ai || !att || att === t) return; t.ai.lastHitBy = att; t.ai.lastHitT = G.time; if (!t.ai.enemy || t.ai.enemy === att) { t.ai.enemy = att; t.ai.react = Math.min(t.ai.react, 0.4); } t.ai.healing = false; };
+AI.onHit = function (t, att) { if (!t.ai || !att || att === t) return; t.ai.lastHitBy = att; t.ai.lastHitT = G.time; if (!t.ai.enemy || t.ai.enemy === att) { const behind = Math.abs(G.angDiff(t.yaw, yawTo(att.x - t.x, att.z - t.z))) > 1.8; if (t.ai.enemy !== att) { t.ai.enemy = att; t.ai.spotShots = 0; t.ai.react = (0.55 + (behind ? 0.4 : 0)) * AI.tune().react; } else t.ai.react = Math.min(t.ai.react, 0.55 * AI.tune().react); } t.ai.healing = false; };
 AI.onKill = function (k) { if (Math.random() < 0.25) k.ai.emoteT = G.time + G.rand(0.6, 1.5); };
 
 function steer(a, dx, dz, dt) {
@@ -66,15 +69,15 @@ function senseEnemy(a) {
   for (const t of G.actors) { if (t === a || !t.alive || t.state === 'bus') continue; const d = Math.hypot(t.x - a.x, t.z - a.z); if (d > range || d > bd) continue; if (Math.abs(t.y - a.y) > 60) continue;
     if (t.hidden && d > (G.time - (t.lastShotT || -99) < 4 ? 14 : 5.5)) continue; // hiding in a bush: only spotted up close
     if (!G.World.los(a.x, a.y + 1.5, a.z, t.x, t.y + 1.3, t.z)) continue; bd = d; best = t; }
-  if (best) { if (ai.enemy !== best) { ai.react = G.rand(0.35, 1.1) * (1.3 - ai.skill); ai.enemy = best; } ai.lastSeen = G.time; ai.los = true; ai.ex = best.x; ai.ez = best.z; }
+  if (best) { if (ai.enemy !== best) { ai.react = G.rand(0.6, 1.5) * (1.4 - ai.skill) * AI.tune().react; ai.enemy = best; ai.spotShots = 0; } ai.lastSeen = G.time; ai.los = true; ai.ex = best.x; ai.ez = best.z; }
   else { ai.los = false; if (ai.enemy && (!ai.enemy.alive || G.time - ai.lastSeen > 4)) ai.enemy = null; }
 }
 function stormInfo(a) {
-  const S = G.storm; if (!S) return null; const useNext = S.stage === 'shrink' || (S.stage === 'wait' && S.left < 18); const cx = useNext ? S.nx : S.cx, cz = useNext ? S.nz : S.cz, r = useNext ? S.nr : S.r;
+  const S = G.storm; if (!S) return null; const useNext = S.stage === 'shrink' || (S.stage === 'wait' && S.left < 30); const cx = useNext ? S.nx : S.cx, cz = useNext ? S.nz : S.cz, r = useNext ? S.nr : S.r;
   const d = Math.hypot(a.x - cx, a.z - cz); return { cx, cz, r, d, out: d > r * 0.85 - 6 || Math.hypot(a.x - S.cx, a.z - S.cz) > S.r - 4 };
 }
 AI.update = function (a, dt) {
-  const ai = a.ai; if (!ai || !a.alive) return; const inp = a.input; inp.f = 0; inp.s = 0; inp.sprint = false; inp.ads = false;
+  const ai = a.ai; if (!ai || !a.alive) return; const inp = a.input; inp.f = 0; inp.s = 0; inp.sprint = false; inp.ads = false; inp.crouch = !!(a.action && a.action.type === 'heal');
   if (a.state === 'bus') {
     const b = G.bus; if (!b || !b.active) return; const d = Math.hypot(b.x - ai.tx, b.z - ai.tz); const past = (ai.tx - b.x) * b.dx + (ai.tz - b.z) * b.dz < -60;
     if ((d < ai.jumpDist && Math.hypot(b.x, b.z) < 470) || past && Math.hypot(b.x, b.z) < 480 || Math.hypot(b.x, b.z) > 470 && b.t > 8 && ((b.x * b.dx + b.z * b.dz) > 0)) { a.yaw = yawTo(ai.tx - b.x, ai.tz - b.z); G.jumpFromBus(a, b); ai.mode = 'air'; }
@@ -131,7 +134,8 @@ AI.update = function (a, dt) {
 function fight(a, dt, e) {
   const ai = a.ai, inp = a.input; ai.mode = 'fight';
   const tx = ai.los ? e.x : ai.ex, tz = ai.los ? e.z : ai.ez; const dx = tx - a.x, dz = tz - a.z, dist = Math.hypot(dx, dz); const ty = (e.y || a.y) + 1.2;
-  turn(a, yawTo(dx, dz), dt, 7); a.pitch += (Math.atan2(ty - (a.y + 1.4), dist) - a.pitch) * Math.min(1, dt * 8); ai.react -= dt; ai.wpnT -= dt;
+  if (e.hidden && dist > 7 && G.time - (e.lastShotT || -99) > 3) ai.los = false;   // can't keep tracking someone who slipped into a bush
+  turn(a, yawTo(dx, dz), dt, 4.5); a.pitch += (Math.atan2(ty - (a.y + 1.4), dist) - a.pitch) * Math.min(1, dt * 8); ai.react -= dt; ai.wpnT -= dt;
   if (ai.wpnT <= 0) { ai.wpnT = 1.0; equipBest(a, dist); }
   const cur = a.inv[a.sel]; const armed = cur && cur.type === 'weapon' && (cur.mag > 0 || a.ammo[G.WEAPONS[cur.w].ammo] > 0);
   const w = cur && cur.type === 'weapon' ? cur.w : null;
@@ -141,23 +145,35 @@ function fight(a, dt, e) {
     if (!hasAmmoWeapon(a) && ai.los && dist < 12) { /* panic-build */ if (ai.buildCD <= 0 && a.mats.wood >= 10) tryBuild(a, 'wall'); }
     return;
   }
+  // low on health with heals and some distance: back off, break line of sight and heal instead of trading
+  if (a.hp < 35 && dist > 14 && healSlot(a, true) > 0) { ai.mode = 'retreat'; if (!ai.los && G.time - ai.lastSeen > 1.2) { const sl = healSlot(a, true); a.sel = sl; G.updateHeld(a); G.startHeal(a); return; } walkTo(a, a.x - dx, a.z - dz, dt, true); return; }
   const pref = PREF[w] || 25, eff = EFF[w] || 50;
   // movement: approach / retreat + strafe
-  ai.strafeT -= dt; if (ai.strafeT <= 0) { ai.strafeT = G.rand(0.7, 1.8); ai.strafe = Math.random() < 0.5 ? -1 : 1; if (Math.random() < 0.15) inp.jump = true; }
+  ai.strafeT -= dt; if (ai.strafeT <= 0) { ai.strafeT = G.rand(0.7, 1.8); ai.strafe = Math.random() < 0.5 ? -1 : 1; if (Math.random() < 0.06) inp.jump = true; }
   const fwd = dist > pref + 8 ? 1 : dist < pref - 6 ? -1 : 0; inp.f = fwd; inp.s = ai.strafe * (dist < eff ? 0.8 : 0.2); inp.sprint = dist > eff * 1.2;
   if (G.World.blocked(a.x - Math.sin(a.yaw) * inp.f * 1.2 + Math.cos(a.yaw) * inp.s * 1.2, a.z - Math.cos(a.yaw) * inp.f * 1.2 - Math.sin(a.yaw) * inp.s * 1.2, a.y, 0.4)) { inp.s = -inp.s; ai.strafe = -ai.strafe; if (Math.random() < 0.3) inp.jump = true; }
   if (!ai.los) { inp.f = 1; inp.s = 0; }
   // build cover
-  if (ai.buildCD <= 0 && ai.los && a.mats.wood >= 10 && G.time - a.lastHitT < 2.2 && dist > 5 && !a.vehicle) { if (e.y - a.y > 2.6 && a.mats.wood >= 30) { a.mats.wood -= 0; tryBuild(a, 'ramp'); ai.buildCD = 1.0; inp.f = 1; } else { tryBuild(a, 'wall'); ai.buildCD = G.rand(2.5, 5); } }
+  ai.builds = ai.builds.filter(t => G.time - t < 20); const bt = AI.tune(), canB = ai.builds.length < Math.round(4 * bt.build);   // capped build spam: at most ~4 pieces per 20 s on Normal
+  if (canB && ai.buildCD <= 0 && ai.los && a.mats.wood >= 10 && G.time - a.lastHitT < 2.0 && dist > 5 && !a.vehicle && Math.random() < 0.6 * bt.build) { if (e.y - a.y > 2.6 && a.mats.wood >= 30) { if (tryBuild(a, 'ramp')) ai.builds.push(G.time); ai.buildCD = 2.5; inp.f = 1; } else { if (tryBuild(a, 'wall')) ai.builds.push(G.time); ai.buildCD = G.rand(4, 8); } }
+  // occasional slide when closing distance fast (purely movement, no accuracy bonus)
+  if (!a.slide && inp.sprint && a.onGround && dist > 14 && dist < 34 && a.speedNow > 6.6 && Math.random() < dt * 0.25 && G.startSlide) G.startSlide(a);
   // throw dynamite at mid range
-  if (ai.los && ai.react <= 0.2 && dist > 9 && dist < 28 && G.time > (ai.tntT || 0)) { let ti = -1; for (let i = 1; i < 6; i++) { const s = a.inv[i]; if (s && s.type === 'gadget' && s.id === 'tnt') ti = i; } if (ti > 0 && Math.random() < 0.5) { const keep = a.sel; ai.tntT = G.time + G.rand(5, 9); a.sel = ti; G.updateHeld(a); a.fireCD = 0; G.useGadget(a, e.x, e.y + 0.3, e.z); if (a.inv[keep]) { a.sel = keep; } else a.sel = 0; G.updateHeld(a); } else ai.tntT = G.time + 3; }
+  if (ai.los && ai.react <= 0.2 && dist > 9 && dist < 28 && G.time > (ai.tntT || 0)) { let ti = -1; for (let i = 1; i < 6; i++) { const s = a.inv[i]; if (s && s.type === 'gadget' && s.id === 'tnt') ti = i; } if (ti > 0 && Math.random() < 0.25) { const keep = a.sel; ai.tntT = G.time + G.rand(10, 16); a.sel = ti; G.updateHeld(a); a.fireCD = 0; G.useGadget(a, e.x, e.y + 0.3, e.z); if (a.inv[keep]) { a.sel = keep; } else a.sel = 0; G.updateHeld(a); } else ai.tntT = G.time + 3; }
   // shoot
   if (ai.los && ai.react <= 0 && dist < eff * 1.05) {
     if (cur.mag <= 0) { G.startReload(a); } else {
-      const err = (1.25 - ai.skill) * 0.03 * dist + 0.1; const ay = e.y + (ai.skill > 0.7 && Math.random() < 0.18 ? 1.62 : 1.15);
-      const ax = e.x + G.rand(-err, err) + (e.vx || 0) * 0.05 * (dist / 30), az = e.z + G.rand(-err, err) + (e.vz || 0) * 0.05 * (dist / 30);
+      const T_ = AI.tune(); let err = ((1.35 - ai.skill) * 0.045 * dist + 0.35) * T_.acc;
+      err *= 1 + Math.min(1, (a.speedNow || 0) / 8) * 0.6;                                  // shooting on the move is sloppier
+      if (e.slide || e.onGround === false) err *= 1.4;                                       // sliding / airborne targets are harder to hit
+      if (w === 'sniper' && dist > 60) err *= 1.3; if (ai.spotShots < 2) err *= 1.8;        // long sniper shots + first shots after spotting someone
+      const ay = e.y + (e.crouch ? 0.8 : 1.15) + (ai.skill > 0.8 && Math.random() < 0.06 ? 0.45 : 0);
+      const lag = G.rand(0.02, 0.1);                                                          // aim trails a moving target instead of leading it
+      const ax = e.x + G.rand(-err, err) - (e.vx || 0) * lag, az = e.z + G.rand(-err, err) - (e.vz || 0) * lag;
       const dyaw = Math.abs(G.angDiff(a.yaw, yawTo(e.x - a.x, e.z - a.z)));
-      if (dyaw < 0.25) { if (w === 'rocket' && dist < 10) {} else G.tryFire(a, ax, ay + G.rand(-err, err) * 0.3, az); }
+      const grace = G.time - (e.landedAt || -99) < 3;                                           // just-landed players get a moment to grab a weapon
+      const auto = G.WEAPONS[w] && G.WEAPONS[w].auto; if (ai.pauseT > 0) ai.pauseT -= dt;
+      if (dyaw < 0.18 && !grace && ai.pauseT <= 0) { if (w === 'rocket' && dist < 10) {} else if (G.tryFire(a, ax, ay + G.rand(-err, err) * 0.3, az)) { ai.spotShots++; if (auto && ++ai.burst >= 4 + Math.floor(ai.skill * 4)) { ai.burst = 0; ai.pauseT = G.rand(0.35, 0.75); } } }
     }
   }
 }

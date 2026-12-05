@@ -6,7 +6,7 @@ let tab = 'play'; document.addEventListener('DOMContentLoaded', () => { const l 
 const panels = { locker: 'locker', quests: 'questsPanel', career: 'careerPanel' };
 function show(t) {
   tab = t; document.querySelectorAll('.ntab').forEach(b => b.classList.toggle('sel', b.dataset.tab === t));
-  for (const k in panels) $(panels[k]).classList.toggle('hidden', k !== t); $('lobbySettings').classList.add('hidden');
+  for (const k in panels) $(panels[k]).classList.toggle('hidden', k !== t); $('lobbySettings').classList.add('hidden'); $('notesPanel').classList.add('hidden');
   const play = t === 'play'; $('lobby').classList.toggle('t-' + 'play', play); $('lobby').dataset.tab = t;
   if (t === 'career') careerFill(); if (G.UI && G.UI.refreshLevel) G.UI.refreshLevel();
   try { G.Audio.init(); G.Audio.play('click'); } catch (e) { }
@@ -24,6 +24,15 @@ function init() {
   $('backBtn').addEventListener('click', () => { if (tab !== 'play' || !$('lobbySettings').classList.contains('hidden') || !$('lobbyChat').classList.contains('hidden')) { show('play'); $('lobbyChat').classList.add('hidden'); } else G.UI.toast('Already at the main lobby', 1400); });
   $('emoteBtn').addEventListener('click', () => { if (G.lobbyEmote) G.lobbyEmote(EMOTES()[ei++ % EMOTES().length]); });
   $('chatBtn').addEventListener('click', () => $('lobbyChat').classList.toggle('hidden'));
+  // patch notes: the numbered CHANGELOG (generated into js/patchnotes.js so it also works offline / from file://)
+  const notes = () => { const P = G.PATCH_NOTES, body = $('notesBody'); if (!P) { body.textContent = 'Patch notes unavailable.'; return; } const q = ($('notesFilter').value || '').toLowerCase(); let n = 0, html = '', shown = 0;
+    for (const [area, items] of P.groups) { let part = ''; for (const t of items) { n++; if (q && t.toLowerCase().indexOf(q) < 0 && area.toLowerCase().indexOf(q) < 0) continue; shown++; part += '<li value="' + n + '">' + t.replace(/[<>&]/g, '') + '</li>'; } if (part) html += '<h4>' + area + '</h4><ol>' + part + '</ol>'; }
+    body.innerHTML = html || '<p>No changes match.</p>'; $('notesCount').textContent = P.title + ' · ' + (q ? shown + ' of ' : '') + P.count + ' changes'; };
+  const openNotes = on => { $('notesPanel').classList.toggle('hidden', !on); if (on) { notes(); $('notesBody').scrollTop = 0; } try { G.Audio.init(); G.Audio.play('click'); } catch (e) { } };
+  $('notesBtn').addEventListener('click', () => openNotes($('notesPanel').classList.contains('hidden'))); $('notesClose').addEventListener('click', () => openNotes(false));
+  $('notesFilter').addEventListener('input', notes); $('notesFilter').addEventListener('keydown', e => e.stopPropagation());
+  document.addEventListener('keydown', e => { if (G.state && G.state.phase === 'lobby' && e.code === 'KeyP' && !(e.target && e.target.tagName === 'INPUT')) openNotes($('notesPanel').classList.contains('hidden')); });
+  U.openNotes = openNotes;
   const send = () => { const i = $('chatIn'), v = i.value.trim(); if (!v) return; const p = document.createElement('p'); p.innerHTML = '<b></b> '; p.firstChild.textContent = ($('nameInput').value || 'Player'); p.appendChild(document.createTextNode(v)); $('chatLog').appendChild(p); i.value = ''; $('chatLog').scrollTop = 1e6; };
   $('chatSend').addEventListener('click', send); $('chatIn').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') send(); });
   $('nameInput').addEventListener('keydown', e => e.stopPropagation());

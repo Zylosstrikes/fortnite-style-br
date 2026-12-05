@@ -5,16 +5,19 @@ const G = window.G; const $ = id => document.getElementById(id);
 const UI = G.UI = { skinColor: G.SKIN_COLORS[5], pick: (function () { try { const p = localStorage.getItem('sf_pick'); if (G.PICKAXES.some(x => x.id === p)) return p; } catch (e) { } return 'pick'; })() };
 let toastT = 0, sigs = {};
 /* ---------- look settings (sensitivity, invert-Y, pitch limit), saved in localStorage ---------- */
-const LS_DEF = { sens: 1, invertY: false, pitch: 80 };
-G.settings = (function () { const s = Object.assign({}, LS_DEF); try { const j = JSON.parse(localStorage.getItem('sf_look') || '{}'); if (typeof j.sens === 'number') s.sens = Math.min(3, Math.max(0.25, j.sens)); if (typeof j.invertY === 'boolean') s.invertY = j.invertY; if (typeof j.pitch === 'number') s.pitch = Math.min(89, Math.max(40, j.pitch)); } catch (e) { } return s; })();
+const LS_DEF = G.SETTINGS_DEF = { sens: 1, invertY: false, pitch: 80, crouchToggle: false, botDiff: 1 };
+const LS_RANGE = G.SETTINGS_RANGE = { sens: [0.25, 3], pitch: [40, 89], botDiff: [0, 2] };
+G.settings = (function () { const s = Object.assign({}, LS_DEF); try { const j = JSON.parse(localStorage.getItem('sf_look') || '{}'); for (const k in LS_DEF) { if (typeof j[k] !== typeof LS_DEF[k]) continue; s[k] = j[k]; const R = LS_RANGE[k]; if (R && typeof s[k] === 'number') s[k] = Math.min(R[1], Math.max(R[0], s[k])); } } catch (e) { } return s; })();
 UI.saveSettings = function () { try { localStorage.setItem('sf_look', JSON.stringify(G.settings)); } catch (e) { } };
-UI.refreshSettings = function () { const S = G.settings; document.querySelectorAll('.lookset').forEach(h => { h.querySelectorAll('input').forEach(i => { const k = i.dataset.k; if (i.type === 'checkbox') i.checked = !!S[k]; else i.value = S[k]; const v = h.querySelector('[data-v=' + k + ']'); if (v) v.textContent = k === 'sens' ? S.sens.toFixed(2) + 'x' : S.pitch + '\u00b0'; }); }); };
+UI.refreshSettings = function () { const S = G.settings; document.querySelectorAll('.lookset').forEach(h => { h.querySelectorAll('input,select').forEach(i => { const k = i.dataset.k; if (i.type === 'checkbox') i.checked = !!S[k]; else i.value = S[k]; const v = h.querySelector('[data-v=' + k + ']'); if (v) v.textContent = k === 'sens' ? S.sens.toFixed(2) + 'x' : S.pitch + '\u00b0'; }); }); };
 UI.buildLookSettings = function (host) {
   if (!host) return; host.className = 'lookset';
   host.innerHTML = '<div class="lsrow"><label>LOOK SENSITIVITY</label><input type="range" data-k="sens" min="0.25" max="3" step="0.05"><b data-v="sens"></b></div>' +
     '<div class="lsrow"><label>LOOK UP/DOWN LIMIT</label><input type="range" data-k="pitch" min="40" max="89" step="1"><b data-v="pitch"></b></div>' +
-    '<label class="lschk"><input type="checkbox" data-k="invertY"> Invert Y (push up to look down)</label>';
-  host.querySelectorAll('input').forEach(i => { const on = () => { const k = i.dataset.k; G.settings[k] = i.type === 'checkbox' ? i.checked : parseFloat(i.value); UI.saveSettings(); UI.refreshSettings(); if (G.onSettings) G.onSettings(); }; i.addEventListener('input', on); i.addEventListener('change', on); });
+    '<label class="lschk"><input type="checkbox" data-k="invertY"> Invert Y (push up to look down)</label>' +
+    '<label class="lschk"><input type="checkbox" data-k="crouchToggle"> Crouch is a toggle (off = hold V)</label>' +
+    '<div class="lsrow"><label>BOT DIFFICULTY</label><select data-k="botDiff"><option value="0">Easy</option><option value="1">Normal</option><option value="2">Hard</option></select></div>';
+  host.querySelectorAll('input,select').forEach(i => { const on = () => { const k = i.dataset.k; G.settings[k] = i.type === 'checkbox' ? i.checked : parseFloat(i.value); UI.saveSettings(); UI.refreshSettings(); if (G.onSettings) G.onSettings(); }; i.addEventListener('input', on); i.addEventListener('change', on); });
   UI.refreshSettings();
 };
 UI.init = function () {

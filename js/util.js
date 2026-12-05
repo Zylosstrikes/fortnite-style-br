@@ -89,8 +89,13 @@ G.Audio = (function () {
     stepb: (v, p) => { noise(0.05, 0.16 * v, 1400 + Math.random() * 400, 'bandpass', p); tone(150 + Math.random() * 30, 0.04, 'square', 0.05 * v, 90, 0, p); },
     chirp: (v, p) => { const f = 2400 + Math.random() * 1400; tone(f, 0.06, 'sine', 0.05 * v, f * 1.5, 0, p); tone(f * 1.1, 0.07, 'sine', 0.05 * v, f * 0.8, 0.09, p); if (Math.random() < 0.6) tone(f * 1.25, 0.06, 'sine', 0.04 * v, f * 1.6, 0.2, p); },
     whoosh: (v) => noise(0.35, 0.25 * v, 500, 'bandpass', 0, 0, 2200),
+    slide: (v, p) => { noise(0.55, 0.32 * v, 900, 'bandpass', p, 0, 320); noise(0.3, 0.12 * v, 2600, 'highpass', p, 0.05); },
+    mantle: (v, p) => { noise(0.14, 0.22 * v, 700, 'lowpass', p); tone(180, 0.08, 'triangle', 0.08 * v, 120, 0.12, p); },
+    stepst: (v, p) => { noise(0.05, 0.17 * v, 2200 + Math.random() * 600, 'bandpass', p); tone(320 + Math.random() * 60, 0.03, 'triangle', 0.04 * v, 200, 0, p); },
+    stepm: (v, p) => { noise(0.04, 0.12 * v, 3400, 'bandpass', p); tone(620 + Math.random() * 120, 0.09, 'triangle', 0.06 * v, 560, 0, p); },
+    stepsn: (v, p) => { noise(0.12, 0.14 * v, 900 + Math.random() * 300, 'lowpass', p, 0, 300); },
   };
-  const maxD = { dual: 120, shotgun: 160, sniper: 300, rocket: 220, explosion: 300, ar: 180, smg: 140, pistol: 120, reload: 30, build: 60, harvest: 50, break: 90, emote: 40, crash: 80, step: 25, steps: 25, stepb: 25, chest: 40, splash: 40 };
+  const maxD = { dual: 120, shotgun: 160, sniper: 300, rocket: 220, explosion: 300, ar: 180, smg: 140, pistol: 120, reload: 30, build: 60, harvest: 50, break: 90, emote: 40, crash: 80, step: 25, steps: 25, stepb: 25, stepst: 25, stepm: 28, stepsn: 25, slide: 40, mantle: 30, chest: 40, splash: 40 };
   return {
     L, init, tone, noise, get ctx() { return ctx; },
     play(name, vol, pan) { if (!ctx || muted) return; const f = S[name]; if (f) f(vol === undefined ? 1 : vol, pan || 0); },
