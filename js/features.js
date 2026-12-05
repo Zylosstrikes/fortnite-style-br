@@ -57,6 +57,8 @@ E.populate = function (scene, rects) {
     const s = findSpot(rects, { pad: 6, far: used, farD: 70, maxR: 400, minH: 3, maxH: 26 }); if (!s) continue; used.push(s);
     const g = G.makeRift(); g.position.set(s.x, s.h + 2.3, s.z); scene.add(g); E.rifts.push({ x: s.x, y: s.h, z: s.z, grp: g });
   }
+  // --- v5 ammo boxes: mostly around named locations, a few out in the wild
+  for (let i = 0; i < 34; i++) { const s = findSpot(rects, i < 24 ? { poi: [14, 1.0], pad: 2.5 } : { pad: 2.5, maxR: 400 }); if (!s) continue; Wd.addAmmoBox(s.x, s.h + 0.02, s.z, Math.random() * 6.28, null); }
   // --- blue metallic chests in the open (rare+)
   for (let i = 0; i < 10; i++) { const s = findSpot(rects, i < 6 ? { poi: [10, 0.95], pad: 3 } : { pad: 3, maxR: 380 }); if (!s) continue; Wd.addChest(s.x, s.h + 0.05, s.z, Math.random() * 6.28, null, 'metal'); }
 };
@@ -66,9 +68,9 @@ G.makeBombMesh = function () { return G.gadgetModel('tnt'); };
 G.useGadget = function (a, tx, ty, tz) {
   const it = a.inv[a.sel]; if (!it || it.type !== 'gadget' || a.fireCD > 0 || a.state !== 'ground' || a.vehicle || a.action) return false; const gd = G.GADGETS[it.id];
   const fx = -Math.sin(a.yaw), fz = -Math.cos(a.yaw);
-  if (it.id === 'tnt') {
+  if (it.id === 'tnt' || it.id === 'smoke') {
     const ox = a.x + fx * 0.6, oy = a.y + 1.55, oz = a.z + fz * 0.6; let dx = tx - ox, dy = ty - oy, dz = tz - oz; const dl = Math.hypot(dx, dy, dz) || 1; dx /= dl; dy /= dl; dz /= dl; const sp = G.clamp(dl * 0.9 + 6, 10, 21);
-    const mesh = G.makeBombMesh(); mesh.scale.setScalar(2.2); G.scene.add(mesh); G.bombs.push({ x: ox, y: oy, z: oz, vx: dx * sp + a.vx * 0.4, vy: dy * sp + 4.5, vz: dz * sp + a.vz * 0.4, t: 0, fuse: gd.fuse, owner: a, mesh, rest: false });
+    const mesh = it.id === 'smoke' ? G.gadgetModel('smoke') : G.makeBombMesh(); mesh.scale.setScalar(2.2); G.scene.add(mesh); G.bombs.push({ kind: it.id, x: ox, y: oy, z: oz, vx: dx * sp + a.vx * 0.4, vy: dy * sp + 4.5, vz: dz * sp + a.vz * 0.4, t: 0, fuse: gd.fuse, owner: a, mesh, rest: false });
     a.fireCD = 0.7; G.Audio.at('jump', a.x, a.y, a.z, 0.5); a.lastShotT = G.time; if (G.Anim) G.Anim.trigger(a, 'throw');
   } else {
     const px = a.x + fx * 2.4, pz = a.z + fz * 2.4; const gy = W().groundY(px, pz, a.y + 1.0, 1.0); if (Math.abs(gy - a.y) > 1.3) { if (a.isPlayer) G.hook('msg', 'Can\'t place a trap here'); return false; }
@@ -90,7 +92,8 @@ function updateBombs(dt) {
       const g = Wd.groundY(b.x, b.z, b.y + 0.2, 0.5) + 0.14; if (b.y <= g) { b.y = g; if (b.vy < -2.5) { b.vy *= -0.35; b.vx *= 0.7; b.vz *= 0.7; G.Audio.at('step', b.x, b.y, b.z, 0.4); } else { b.vy = 0; b.vx *= 0.85; b.vz *= 0.85; if (Math.hypot(b.vx, b.vz) < 0.4) b.rest = true; } }
       b.mesh.rotation.x += dt * 8; b.mesh.rotation.z += dt * 5;
     }
-    b.mesh.position.set(b.x, b.y, b.z); const left = b.fuse - b.t; const sp2 = b.mesh.userData.spark; if (sp2) { sp2.visible = Math.floor(left * 10) % 2 === 0; } if (Math.random() < dt * 20) G.FX.spawn(b.x, b.y + 0.4, b.z, (Math.random() - 0.5) * 2, 1.5, (Math.random() - 0.5) * 2, 0xffb030, 0.12, 0.4, -1);
+    b.mesh.position.set(b.x, b.y, b.z); const left = b.fuse - b.t; const sp2 = b.mesh.userData.spark; if (sp2) { sp2.visible = Math.floor(left * 10) % 2 === 0; } if (Math.random() < dt * 20) G.FX.spawn(b.x, b.y + 0.4, b.z, (Math.random() - 0.5) * 2, 1.5, (Math.random() - 0.5) * 2, b.kind === 'smoke' ? 0xb8c0cc : 0xffb030, 0.12, 0.4, -1);
+    if (b.t >= b.fuse && b.kind === 'smoke') { G.scene.remove(b.mesh); G.bombs.splice(i, 1); G.spawnSmoke(b.x, b.y, b.z); continue; }
     if (b.t >= b.fuse) { G.scene.remove(b.mesh); G.bombs.splice(i, 1); G.explode(b.x, b.y + 0.3, b.z, G.GADGETS.tnt.radius, G.GADGETS.tnt.dmg, b.owner, 'TNT'); }
   }
 }
@@ -181,7 +184,24 @@ G.awardXp = function (pl, win) {
 };
 
 /* ================= per-frame ================= */
+/* ================= v5 smoke canister clouds ================= */
+G.smokes = []; let smokeMat = null, smokeGeo = null;
+G.spawnSmoke = function (x, y, z) {
+  const gd = G.GADGETS.smoke; if (!smokeMat) { smokeMat = new T.MeshLambertMaterial({ color: 0xc9ced6, transparent: true, opacity: 0.0, depthWrite: false }); smokeGeo = new T.SphereGeometry(1, 12, 9); }
+  const mat = smokeMat.clone(); const grp = new T.Group(); for (let i = 0; i < 9; i++) { const m = new T.Mesh(smokeGeo, mat); const a = i / 9 * 6.28, r = i ? gd.radius * 0.45 : 0; m.position.set(Math.cos(a) * r, 1.2 + (i % 3) * 0.8, Math.sin(a) * r); m.userData.s = G.rand(0.55, 0.75) * gd.radius; m.userData.ph = Math.random() * 6; grp.add(m); }
+  grp.position.set(x, y, z); G.scene.add(grp); G.smokes.push({ x, y: y + 1.5, z, r: gd.radius, t: 0, life: gd.life, grp, mat }); G.Audio.at('smoke', x, y, z, 1);
+};
+G.smokeBlocks = function (ax, ay, az, bx, by, bz) { // does any smoke cloud sit between two points?
+  for (const s of G.smokes) { if (s.t < 0.6 || s.t > s.life - 1) continue; const dx = bx - ax, dy = by - ay, dz = bz - az, L = dx * dx + dy * dy + dz * dz || 1; let k = ((s.x - ax) * dx + (s.y - ay) * dy + (s.z - az) * dz) / L; k = G.clamp(k, 0, 1);
+    const px = ax + dx * k - s.x, py = ay + dy * k - s.y, pz = az + dz * k - s.z; if (px * px + py * py * 0.5 + pz * pz < s.r * s.r * 0.7) return true; }
+  return false;
+};
+function updateSmokes(dt) {
+  for (let i = G.smokes.length - 1; i >= 0; i--) { const s = G.smokes[i]; s.t += dt; const g = Math.min(1, s.t / 1.2), f = s.t > s.life - 2 ? Math.max(0, (s.life - s.t) / 2) : 1; s.mat.opacity = 0.88 * g * f;
+    for (const m of s.grp.children) { const k = m.userData.s * (0.35 + 0.65 * g) * (1 + Math.sin(s.t * 0.8 + m.userData.ph) * 0.05); m.scale.setScalar(k); m.position.y += dt * 0.05; }
+    if (s.t >= s.life) { G.scene.remove(s.grp); s.mat.dispose(); G.smokes.splice(i, 1); } }
+}
 G.updateExtras = function (dt) {
-  updateHide(dt); updateBombs(dt); updateTraps(dt); updateCamps(dt); updateRifts(dt); updateCrown(dt); updateLlama(dt);
+  updateSmokes(dt); updateHide(dt); updateBombs(dt); updateTraps(dt); updateCamps(dt); updateRifts(dt); updateCrown(dt); updateLlama(dt);
 };
 })();

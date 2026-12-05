@@ -96,7 +96,7 @@ G.pickupLoot = function (a, l) {
   if (l.taken) return false; const it = l.item; const r = G.giveItem(a, it);
   if (!r.ok) { if (a.isPlayer) G.hook('msg', it.kind === 'ammo' ? 'Ammo full' : 'Inventory full'); return false; }
   if (r.rem > 0) it.n = r.rem; else l.taken = true;
-  if (a.isPlayer) { G.Audio.play('pickup'); G.hook('pickup', it); } else G.Audio.at('step', l.x, l.y, l.z, 0.5);
+  if (a.isPlayer) { G.Audio.play('pk_' + it.kind) ; G.hook('pickup', it); if (G.haptic) G.haptic(10); } else G.Audio.at('step', l.x, l.y, l.z, 0.5);
   return true;
 };
 G.itemName = function (it) { return it.kind === 'weapon' ? G.RARITY[it.rarity].name + ' ' + G.WEAPONS[it.w].name : it.kind === 'ammo' ? G.AMMO[it.t].name + ' x' + it.n : it.kind === 'gadget' ? G.GADGETS[it.id].name + (it.n > 1 ? ' x' + it.n : '') : G.HEALS[it.id].name + (it.n > 1 ? ' x' + it.n : ''); };
@@ -113,8 +113,8 @@ G.startReload = function (a) {
 };
 G.startHeal = function (a) {
   const it = a.inv[a.sel]; if (!it || it.type !== 'heal' || a.action) return false; const h = G.HEALS[it.id];
-  const needHp = h.hp > 0 && a.hp < (h.cap || 100), needSh = h.sh > 0 && a.shield < (h.shcap || 100); if (!needHp && !needSh) { if (a.isPlayer) G.hook('msg', 'Already at max'); return false; }
-  a.action = { type: 'heal', id: it.id, t: 0, dur: h.time, slot: a.sel, hp0: a.hp, sh0: a.shield }; a.reloading = 0; G.Audio.at(it.id === 'slurp' ? 'drink' : 'heal', a.x, a.y, a.z, 0.8); return true;
+  const needHp = h.hp > 0 && a.hp < (h.cap || 100), needSh = h.sh > 0 && a.shield < (h.shcap || 100); if (!needHp && !needSh && !h.effect) { if (a.isPlayer) G.hook('msg', 'Already at max'); return false; }
+  a.action = { type: 'heal', id: it.id, t: 0, dur: h.time, slot: a.sel, hp0: a.hp, sh0: a.shield }; a.reloading = 0; G.Audio.at(it.id === 'slurp' || it.id === 'hopfizz' ? 'drink' : it.id === 'berries' ? 'munch' : 'heal', a.x, a.y, a.z, 0.8); return true;
 };
 
 /* ---------- damage / death ---------- */
@@ -167,7 +167,7 @@ G.muzzle = function (a, out) {
 };
 const _mz = { x: 0, y: 0, z: 0 };
 /* v5 combat feel: per-weapon camera recoil, equip delay, pinpoint first shot, combined shotgun damage, knockback, impact marks, shell casings, bullet whiz */
-const RECOIL = G.RECOIL = { pistol: [0.014, 0.004], dual: [0.011, 0.007], ar: [0.010, 0.005], smg: [0.007, 0.007], shotgun: [0.065, 0.012], sniper: [0.10, 0.012], rocket: [0.075, 0.01] };
+const RECOIL = G.RECOIL = { pistol: [0.014, 0.004], dual: [0.011, 0.007], ar: [0.010, 0.005], burst: [0.009, 0.004], smg: [0.007, 0.007], shotgun: [0.065, 0.012], sniper: [0.10, 0.012], rocket: [0.075, 0.01] };
 const _pel = new Map();
 function faceNormal(b, x, y, z) { const d = [x - b.x0, b.x1 - x, y - b.y0, b.y1 - y, z - b.z0, b.z1 - z]; let k = 0; for (let i = 1; i < 6; i++) if (d[i] < d[k]) k = i; return [[-1, 0, 0], [1, 0, 0], [0, -1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1]][k]; }
 G.tryFire = function (a, tx, ty, tz) {
@@ -175,7 +175,8 @@ G.tryFire = function (a, tx, ty, tz) {
   if (G.time < (a.equipT || 0)) return false;   // short draw time after switching weapons
   const Wp = G.WEAPONS[it.w], R = G.RARITY[it.rarity];
   if (it.mag <= 0) { a.fireCD = 0.3; if (a.ammo[Wp.ammo] > 0) G.startReload(a); else if (a.isPlayer) { G.Audio.play('empty'); G.hook('msg', 'Out of ' + G.AMMO[Wp.ammo].name.toLowerCase()); } return false; }
-  it.mag--; a.fireCD = 1 / (Wp.rate * (1 + 0.025 * it.rarity)); a.stats.shots++; a.lastShotT = G.time; if (G.Anim) G.Anim.shoot(a);
+  it.mag--; a.fireCD = 1 / (Wp.rate * (1 + 0.025 * it.rarity));
+  if (Wp.burst) { if (!a._burstGo) { a.burstLeft = Wp.burst - 1; a.burstTgt = [tx, ty, tz]; } if (a.burstLeft > 0 && it.mag > 0) a.fireCD = 0.075; else a.burstLeft = 0; } /* v5 three-round burst */ a.stats.shots++; a.lastShotT = G.time; if (G.Anim) G.Anim.shoot(a);
   const m = G.muzzle(a, _mz); let dx = tx - m.x, dy = ty - m.y, dz = tz - m.z; const dl = Math.hypot(dx, dy, dz) || 1; dx /= dl; dy /= dl; dz /= dl;
   const mv = Math.min(1, a.speedNow / 7); let spread = Wp.spread * (1 + a.bloom * 1.2) * (1 + mv * 0.9) * (a.input.ads ? 0.55 : 1) * (a.isBot ? (a.ai ? a.ai.spreadMul : 1) : 1) * (a.slide ? 1.35 : a.crouch ? 0.75 : 1) * (a.onGround === false ? 1.5 : 1);
   if (Wp.pellets === 1 && !Wp.rocket && a.bloom < 0.04 && a.speedNow < 0.6 && a.onGround !== false) spread *= 0.15;   // standing still: first shot is pinpoint
@@ -246,12 +247,19 @@ G.harvest = function (a, ox, oy, oz, dx, dy, dz) {
   for (const t of G.actors) { if (t === a || !t.alive || t.state === 'bus') continue; const ex = t.x - ox, ez = t.z - oz, ey = t.y + 1 - oy; const d = Math.hypot(ex, ey, ez); if (d < 3.2 && (ex * dx + ey * dy + ez * dz) / d > 0.6) { G.damageActor(t, 20, a, false, 'Pickaxe'); G.Audio.at('hit', a.x, a.y, a.z); return; } }
   const r = G.World.raycast(ox, oy, oz, dx, dy, dz, 4.6);
   if (!r.hit) return; if (r.terrain && !r.box) { FX.burst(r.x, r.y, r.z, 0x9a8a5a, 4, 3, 0.12, 0.4, 10); G.Audio.at('harvest', r.x, r.y, r.z, 0.4); return; }
-  const b = r.box; let mat = b.mat, amt = 0;
+  const b = r.box; let mat = b.mat, amt = 0, crit = false;
+  if (b.kind === 'tree' || b.kind === 'rock' || b.destructible) { // v5 weak-point: hitting the glowing spot doubles materials, then it moves
+    if (b.crit && Math.hypot(r.x - b.crit[0], r.y - b.crit[1], r.z - b.crit[2]) < 0.75) crit = true;
+    const n = faceNormal(b, r.x, r.y, r.z); const tx = n[2] ? 1 : 0, tz = n[2] ? 0 : (n[0] ? 1 : 0), ty = n[1] ? 0 : 1; const ox = G.rand(-1, 1), oy = G.rand(-0.8, 0.8);
+    let cx = r.x + (n[0] ? 0 : tx * ox) + n[0] * 0.05, cy = r.y + (n[1] ? 0 : oy * ty), cz = r.z + (n[2] ? 0 : tz * ox) + n[2] * 0.05; if (n[1]) { cx += ox; cz += oy; }
+    cx = G.clamp(cx, b.x0 - 0.06, b.x1 + 0.06); cy = G.clamp(cy, b.y0 + 0.2, b.y1 - 0.1); cz = G.clamp(cz, b.z0 - 0.06, b.z1 + 0.06); b.crit = [cx, cy, cz, n]; if (a.isPlayer) G.critBox = b;
+  }
   if (b.kind === 'tree') { b.hp -= 1; amt = 17; mat = 'wood'; FX.burst(r.x, r.y, r.z, 0x6fd24a, 5, 4, 0.2, 0.6, 8); FX.burst(r.x, r.y, r.z, 0x8a5a33, 3, 3, 0.15, 0.5, 10); if (b.hp <= 0) { FX.burst(b.tree.x, b.tree.y + 4, b.tree.z, 0x58c43f, 14, 8, 0.3, 0.9, 6); G.World.destroyBox(b); } }
   else if (b.kind === 'rock') { b.hp -= 1; amt = 15; mat = 'stone'; FX.burst(r.x, r.y, r.z, 0xaaaaaa, 6, 5, 0.18, 0.5, 10); if (b.hp <= 0) { FX.debris(r.x, r.y, r.z, 0x9ea2ad, 14); G.World.destroyBox(b); } }
   else if (b.destructible || b.piece) { amt = 10; FX.burst(r.x, r.y, r.z, b.col || 0xd9a05b, 5, 4, 0.18, 0.5, 10); G.damageBox(b, 22, a); }
   else { FX.burst(r.x, r.y, r.z, 0xcccccc, 3, 3, 0.1, 0.3, 10); G.Audio.at('harvest', r.x, r.y, r.z, 0.4); return; }
-  if (amt && mat) { a.mats[mat] = Math.min(999, a.mats[mat] + amt); a.stats.harvested += amt; if (a.isPlayer) G.hook('harvest', mat, amt); }
+  if (crit) { amt *= 2; G.Audio.at('crit', r.x, r.y, r.z, 0.9); FX.burst(r.x, r.y, r.z, 0x7ff0ff, 8, 5, 0.12, 0.4, 4); }
+  if (amt && mat) { const before = a.mats[mat]; a.mats[mat] = Math.min(999, a.mats[mat] + amt); const got = a.mats[mat] - before; a.stats.harvested += got; if (a.isPlayer) { G.hook('harvest', mat, got, crit); if (!got) G.hook('msg', mat.toUpperCase() + ' FULL (999)'); } }
   G.Audio.at('harvest', r.x, r.y, r.z);
 };
 
@@ -260,6 +268,7 @@ const wallParts = (edit) => { // local (u0,u1,v0,v1) along wall -2..2, v relativ
   const F = FH, Lo = -0.5;
   if (edit === 1) return [[-2, -0.85, Lo, F], [0.85, 2, Lo, F], [-0.85, 0.85, 2.45, F]];
   if (edit === 2) return [[-2, -0.8, Lo, F], [0.8, 2, Lo, F], [-0.8, 0.8, Lo, 1.0], [-0.8, 0.8, 2.2, F]];
+  if (edit === 3) return [[-2, 2, Lo, F / 2]]; // v5 half wall
   return [[-2, 2, Lo, F]];
 };
 const Build = G.Build = {
@@ -271,7 +280,7 @@ const Build = G.Build = {
   },
   spec(a, type) {
     const f0 = -Math.sin(a.yaw), f1 = -Math.cos(a.yaw); const ang = Math.atan2(f1, f0); const d = ((Math.round(ang / (Math.PI / 2)) % 4) + 4) % 4; const dd = Build.dirs[d];
-    const pcx = Math.floor(a.x / S), pcz = Math.floor(a.z / S); let lv = Build.baseLevel(a); const sp = { type, d, lv };
+    const pcx = Math.floor(a.x / S), pcz = Math.floor(a.z / S); let lv = Build.baseLevel(a); if (type !== 'roof' && a.isPlayer && a.pitch > 0.75) lv += FH; const sp = { type, d, lv }; // v5 look up to build a level higher
     if (type === 'wall') { sp.o = d % 2 === 1 ? 0 : 1; sp.gx = pcx + (d === 0 ? 1 : 0); sp.gz = pcz + (d === 1 ? 1 : 0); }
     else if (type === 'floor') { const down = a.pitch < -0.55; sp.gx = pcx + (down ? 0 : dd[0]); sp.gz = pcz + (down ? 0 : dd[1]); }
     else if (type === 'ramp') { sp.gx = pcx + dd[0]; sp.gz = pcz + dd[1]; }
@@ -283,8 +292,8 @@ const Build = G.Build = {
   canPlace(a, sp) { if (G.pieces.has(sp.key)) return false; if (a.mats[a.buildMat] < G.MATS[a.buildMat].cost) return false; if (G.World.heightAt(sp.cx, sp.cz) < -3 && sp.lv < 0) return false; return true; },
   place(a, sp) {
     if (!Build.canPlace(a, sp)) return null; if (G.Anim && a.rig) G.Anim.trigger(a, 'build_place'); const mat = a.buildMat; a.mats[mat] -= G.MATS[mat].cost; a.stats.built++;
-    const p = { key: sp.key, type: sp.type, o: sp.o, gx: sp.gx, gz: sp.gz, lv: sp.lv, d: sp.d, mat, hp: G.MATS[mat].hp, max: G.MATS[mat].hp, cx: sp.cx, cz: sp.cz, edit: 0, boxes: [], meshes: [], owner: a, dead: false };
-    G.pieces.set(p.key, p); G.pieceList.push(p); Build.build(p); G.Audio.at('build', p.cx, p.lv, p.cz); FX.burst(p.cx, p.lv + 1.5, p.cz, G.MATS[mat].color, 8, 5, 0.2, 0.5, 6); return p;
+    const p = { key: sp.key, type: sp.type, o: sp.o, gx: sp.gx, gz: sp.gz, lv: sp.lv, d: sp.d, mat, hp: G.MATS[mat].hp * 0.35, max: G.MATS[mat].hp, grow: G.MATS[mat].hp * 0.65 / (G.BUILD_T[mat] || 2), pop: 0, cx: sp.cx, cz: sp.cz, edit: 0, boxes: [], meshes: [], owner: a, dead: false };
+    G.pieces.set(p.key, p); G.pieceList.push(p); Build.build(p); G.livePieces.push(p); G.Audio.at('build_' + mat, p.cx, p.lv, p.cz); if (a.isPlayer && G.haptic) G.haptic(8); FX.burst(p.cx, p.lv + 1.5, p.cz, G.MATS[mat].color, 8, 5, 0.2, 0.5, 6); return p;
   },
   clear(p) { for (const b of p.boxes) if (!b.dead) G.World.removeBox(b); p.boxes.length = 0; for (const m of p.meshes) { G.scene.remove(m); } p.meshes.length = 0; },
   build(p) {
@@ -298,23 +307,45 @@ const Build = G.Build = {
         if (p.o === 0) mk(p.cx + pt[0], p.lv + pt[2], p.cz - 0.15, p.cx + pt[1], p.lv + pt[3], p.cz + 0.15, 'wall'); else mk(p.cx - 0.15, p.lv + pt[2], p.cz + pt[0], p.cx + 0.15, p.lv + pt[3], p.cz + pt[1], 'wall');
       }
     } else if (p.type === 'floor') {
-      const m = new T.Mesh(G.geo.floor, mt); m.position.set(p.cx, p.lv, p.cz); m.castShadow = m.receiveShadow = true; G.scene.add(m); p.meshes.push(m);
-      mk(p.cx - S / 2, p.lv - 0.33, p.cz - S / 2, p.cx + S / 2, p.lv + 0.12, p.cz + S / 2, 'floor');
+      if (p.edit === 1) { // v5 floor hatch: four strips around a drop-through hole
+        const hw = 0.8, st = (S / 2 - hw); for (const [x0, z0, x1, z1] of [[-S / 2, -S / 2, S / 2, -hw], [-S / 2, hw, S / 2, S / 2], [-S / 2, -hw, -hw, hw], [hw, -hw, S / 2, hw]]) {
+          const m = new T.Mesh(new T.BoxGeometry(x1 - x0, 0.45, z1 - z0), mt); m.position.set(p.cx + (x0 + x1) / 2, p.lv - 0.105, p.cz + (z0 + z1) / 2); m.castShadow = m.receiveShadow = true; G.scene.add(m); p.meshes.push(m);
+          mk(p.cx + x0, p.lv - 0.33, p.cz + z0, p.cx + x1, p.lv + 0.12, p.cz + z1, 'floor'); } void st;
+      } else { const m = new T.Mesh(G.geo.floor, mt); m.position.set(p.cx, p.lv, p.cz); m.castShadow = m.receiveShadow = true; G.scene.add(m); p.meshes.push(m);
+      mk(p.cx - S / 2, p.lv - 0.33, p.cz - S / 2, p.cx + S / 2, p.lv + 0.12, p.cz + S / 2, 'floor'); }
     } else {
       const m = new T.Mesh(G.geo.ramp[p.d], mt); m.position.set(p.cx, p.lv, p.cz); m.castShadow = m.receiveShadow = true; G.scene.add(m); p.meshes.push(m);
       mk(p.cx - S / 2, p.lv + 0.12, p.cz - S / 2, p.cx + S / 2, p.lv + FH + 0.12, p.cz + S / 2, 'ramp', { ramp: p.d });
     }
+    for (const m of p.meshes) m.userData.bp = m.position.clone(); Build.tint(p);
   },
+  tint(p) { // v5 damaged pieces darken in two steps (shared cached materials)
+    const f = p.hp / p.max, lvl = !p.dmgd ? 0 : f < 0.33 ? 2 : f < 0.66 ? 1 : 0; if (p.tintL === lvl && p.meshes.length && p.meshes[0].material === (lvl ? Build.dmgMat(p.mat, lvl) : G.buildMats[p.mat])) return; p.tintL = lvl;
+    const mt = lvl ? Build.dmgMat(p.mat, lvl) : G.buildMats[p.mat]; for (const m of p.meshes) m.material = mt;
+  },
+  dmgMat(mat, lvl) { const c = Build._dm || (Build._dm = {}), k = mat + lvl; if (!c[k]) { const m = G.buildMats[mat].clone(); m.color.setScalar(lvl === 1 ? 0.78 : 0.55); if (lvl === 2) m.color.r *= 1.08; c[k] = m; } return c[k]; },
   destroy(p) {
     if (p.dead) return; p.dead = true; G.pieces.delete(p.key); const i = G.pieceList.indexOf(p); if (i >= 0) G.pieceList.splice(i, 1);
-    FX.debris(p.cx, p.lv + 1.5, p.cz, G.MATS[p.mat].color, 14); G.Audio.at('break', p.cx, p.lv, p.cz); Build.clear(p);
+    FX.debris(p.cx, p.lv + 1.5, p.cz, G.MATS[p.mat].color, 14); G.Audio.at('brk_' + p.mat, p.cx, p.lv, p.cz); Build.clear(p); G.hook('pieceBroken', p);
   },
   edit(a, ox, oy, oz, dx, dy, dz) {
-    const r = G.World.raycast(ox, oy, oz, dx, dy, dz, 9); if (!r.box || !r.box.piece) return false; const p = r.box.piece; if (p.type !== 'wall') { G.hook('msg', 'Only walls can be edited'); return false; }
-    p.edit = (p.edit + 1) % 3; Build.build(p); G.Audio.at('build', p.cx, p.lv, p.cz); G.hook('msg', ['Solid wall', 'Doorway', 'Window'][p.edit]); return true;
+    const r = G.World.raycast(ox, oy, oz, dx, dy, dz, 9); if (!r.box || !r.box.piece) return false; const p = r.box.piece; if (p.type === 'ramp') { G.hook('msg', 'Ramps cannot be edited'); return false; }
+    if (p.owner && p.owner !== a) { G.hook('msg', 'You can only edit your own builds'); return false; }
+    if (p.type === 'floor') { p.edit = (p.edit + 1) % 2; Build.build(p); G.Audio.at('edit', p.cx, p.lv, p.cz); G.hook('msg', ['Solid floor', 'Floor hatch'][p.edit]); return true; }
+    p.edit = (p.edit + 1) % 4; Build.build(p); G.Audio.at('edit', p.cx, p.lv, p.cz); G.hook('msg', ['Solid wall', 'Doorway', 'Window', 'Half wall'][p.edit]); return true;
   }
 };
-G.damagePiece = function (p, dmg) { if (p.dead) return; p.hp -= dmg; FX.burst(p.cx, p.lv + 1.5, p.cz, G.MATS[p.mat].color, 2, 3, 0.15, 0.4, 10); if (p.hp <= 0) Build.destroy(p); };
+G.damagePiece = function (p, dmg) { if (p.dead) return; p.hp -= dmg; p.dmgd = true; p.shake = 0.16; FX.burst(p.cx, p.lv + 1.5, p.cz, G.MATS[p.mat].color, 2, 3, 0.15, 0.4, 10); if (p.hp <= 0) Build.destroy(p); else { Build.tint(p); if (G.livePieces.indexOf(p) < 0) G.livePieces.push(p); } };
+G.BUILD_T = { wood: 2.0, stone: 3.5, metal: 5.0 }; // seconds for a fresh piece to reach full HP
+G.livePieces = []; // pieces currently animating (pop-in, growing HP, shaking)
+G.updatePieces = function (dt) {
+  for (let i = G.livePieces.length - 1; i >= 0; i--) { const p = G.livePieces[i]; let busy = false; if (p.dead) { G.livePieces.splice(i, 1); continue; }
+    if (p.pop < 1) { p.pop = Math.min(1, p.pop + dt / 0.2); const k = p.pop, s = 0.55 + 0.45 * (1 - Math.pow(1 - k, 3)) + Math.sin(k * Math.PI) * 0.08; for (const m of p.meshes) m.scale.setScalar(s); busy = busy || p.pop < 1; }
+    if (p.grow && p.hp < p.max) { p.hp = Math.min(p.max, p.hp + p.grow * dt); busy = true; if (p.hp >= p.max) p.grow = 0; }
+    if (p.shake > 0) { p.shake -= dt; const k = Math.max(0, p.shake) * 0.35; for (const m of p.meshes) { const bp = m.userData.bp; if (bp) m.position.set(bp.x + G.rand(-k, k), bp.y + G.rand(-k, k) * 0.5, bp.z + G.rand(-k, k)); } busy = true; if (p.shake <= 0) for (const m of p.meshes) if (m.userData.bp) m.position.copy(m.userData.bp); }
+    if (!busy) G.livePieces.splice(i, 1);
+  }
+};
 
 /* ================= Vehicles ================= */
 G.spawnVehicles = function () {
@@ -414,13 +445,13 @@ function groundMove(a, dt) {
   inp.jump = false;
   if (a.jumped && a.vy > 3.2 && inp.jumpHeld === false) a.vy = 3.2;
   if (!a.onGround && a.vy < 3 && tryMantle(a, Wd)) return;
-  a.vy -= 24 * dt; const ny = a.y + a.vy * dt;
+  a.vy -= (a.lowGravT > G.time ? 10.5 : 24) * dt; const ny = a.y + a.vy * dt;
   if (a.vy > 0) { const c = Wd.ceilingAt(a.x, a.z, a.y + 1.8); if (c < ny + 1.8) { a.vy = 0; } else a.y = ny; if (a.vy !== 0) a.onGround = false; }
   else {
     const g = Wd.groundY(a.x, a.z, a.y, 0.6);
     if (ny <= g || (a.onGround && a.y - g < 0.5 && ny - g < 0.5)) {
       const imp = -a.vy, water = g < G.WATER_Y && !Wd.support;
-      if (!a.onGround && imp > MV.fallV && !water && !a.autoGlide) { const dmg = Math.round((imp - MV.fallV) * MV.fallK); if (dmg > 0) G.damageActor(a, dmg, null, false, 'Fall'); }
+      if (!a.onGround && imp > MV.fallV && !water && !a.autoGlide && !(a.lowGravT > G.time)) { const dmg = Math.round((imp - MV.fallV) * MV.fallK); if (dmg > 0) G.damageActor(a, dmg, null, false, 'Fall'); }
       if (!a.onGround && imp > 6) { if (water) { G.Audio.at('splash', a.x, a.y, a.z); FX.burst(a.x, g, a.z, 0x9fe0ff, 8, 5, 0.2, 0.5, 8); } else G.Audio.at(STEP_SND[G.surfaceAt(a, Wd.support)] || 'step', a.x, a.y, a.z, Math.min(1.2, imp / 10)); }
       if (!a.onGround && imp > 9) G.hook('land', a, imp);
       a.y = g; a.vy = 0; a.onGround = true; a.lastGroundT = G.time;
@@ -438,7 +469,9 @@ G.updateActor = function (a, dt) {
   if (!a.alive) { a.deadT += dt; animate(a, dt);   // v5: the body shrinks into a burst of sparks instead of popping out of existence later
     if (a.deadT > 2.3 && !a.dissolved) { const k = Math.max(0, 1 - (a.deadT - 2.3) / 0.35); r.root.scale.setScalar(Math.max(0.01, k)); if (k <= 0) { a.dissolved = true; r.root.visible = false; r.root.scale.setScalar(1); FX.burst(a.x, a.y + 0.6, a.z, 0x9fe8ff, 18, 5, 0.14, 0.8, -1.5); FX.burst(a.x, a.y + 0.6, a.z, 0xffffff, 8, 3, 0.1, 0.6, -2); } }
     return; }
-  a.fireCD -= dt; a.bloom = Math.max(0, a.bloom - dt * 1.4); if (a.flashT > 0) { a.flashT -= dt; if (a.flashT <= 0) r.flash.visible = false; } a.recoil = (a.recoil || 0) * Math.max(0, 1 - dt * 12);
+  a.fireCD -= dt;
+  if (a.burstLeft > 0 && a.fireCD <= 0) { const cur = a.inv[a.sel]; if (!cur || cur.type !== 'weapon' || !G.WEAPONS[cur.w].burst || !a.alive) a.burstLeft = 0; else { a.burstLeft--; a._burstGo = true; const t = a.isPlayer && G.aimPt ? G.aimPt : a.burstTgt; if (!G.tryFire(a, t[0], t[1], t[2])) a.burstLeft = 0; a._burstGo = false; } }
+  a.bloom = Math.max(0, a.bloom - dt * 1.4); if (a.flashT > 0) { a.flashT -= dt; if (a.flashT <= 0) r.flash.visible = false; } a.recoil = (a.recoil || 0) * Math.max(0, 1 - dt * 12);
   if (a.emote) { a.emote.t += dt; if (a.emote.t > a.emote.dur) a.emote = null; }
   const px = a.x, pz = a.z;
   if (a.state === 'bus') { r.root.visible = false; return; }
@@ -464,9 +497,9 @@ G.updateActor = function (a, dt) {
     if (h.hp) a.hp = Math.min(Math.max(a.hp, (h.cap || 100) <= a.hp ? a.hp : 0), a.hp); // no-op guard
     if (h.hp) { const tgt = Math.min(h.cap || 100, ac.hp0 + h.hp); if (tgt > a.hp) a.hp = Math.min(tgt, Math.max(a.hp, ac.hp0 + (tgt - ac.hp0) * k)); }
     if (h.sh) { const tgt = Math.min(h.shcap || 100, ac.sh0 + h.sh); if (tgt > a.shield) a.shield = Math.min(tgt, Math.max(a.shield, ac.sh0 + (tgt - ac.sh0) * k)); }
-    if (ac.t >= ac.dur) { const s = a.inv[ac.slot]; if (s && s.type === 'heal') { s.n--; if (s.n <= 0) { a.inv[ac.slot] = null; if (a.sel === ac.slot) { a.sel = 0; G.updateHeld(a); } } } a.action = null; if (a.isPlayer) G.hook('msg', h.name + ' used'); }
+    if (ac.t >= ac.dur) { const s = a.inv[ac.slot]; if (s && s.type === 'heal') { s.n--; if (s.n <= 0) { a.inv[ac.slot] = null; if (a.sel === ac.slot) { a.sel = 0; G.updateHeld(a); } } } a.action = null; if (h.effect === 'lowgrav') { a.lowGravT = G.time + h.dur; G.Audio.at('boing', a.x, a.y, a.z, 0.7); G.hook('buff', a, 'Low gravity', h.dur); } if (a.isPlayer) G.hook('msg', h.name + ' used'); }
   }
-  if (a.swing > 0) { a.swing += dt; if (!a.swingHit && a.swing > 0.2) { a.swingHit = true; const fx = -Math.sin(a.yaw) * Math.cos(a.pitch), fy = Math.sin(a.pitch), fz = -Math.cos(a.yaw) * Math.cos(a.pitch); G.harvest(a, a.x, a.y + 1.4, a.z, fx, fy, fz); } if (a.swing > 0.5) a.swing = 0; }
+  if (a.swing > 0) { a.swing += dt; if (!a.swingHit && a.swing > 0.17) { a.swingHit = true; const fx = -Math.sin(a.yaw) * Math.cos(a.pitch), fy = Math.sin(a.pitch), fz = -Math.cos(a.yaw) * Math.cos(a.pitch); G.harvest(a, a.x, a.y + 1.4, a.z, fx, fy, fz); } if (a.swing > 0.44) a.swing = 0; }
   a.placeCD -= dt; if (a.hp < 0) a.hp = 0;
   groundMove(a, dt); a.stats.dist += Math.hypot(a.x - px, a.z - pz); animate(a, dt);
 };

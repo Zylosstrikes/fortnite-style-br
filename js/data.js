@@ -16,6 +16,7 @@ G.WEAPONS = {
   ar:      { name: 'Dune Scar Rifle', short: 'SCAR', ammo: 'medium', dmg: 30, rate: 5.75, mag: 30, reload: 2.3, spread: 0.014, range: 170, pellets: 1, auto: true, hs: 1.6, w: 18, bots: 28 },
   smg:     { name: 'Micro SMG', short: 'Micro', ammo: 'light', dmg: 15, rate: 12, mag: 30, reload: 1.9, spread: 0.032, range: 95, pellets: 1, auto: true, hs: 1.5, w: 16, bots: 20 },
   sniper:  { name: 'Longshot Sniper', short: 'Sniper', ammo: 'heavy', dmg: 95, rate: 0.6, mag: 1, reload: 2.4, spread: 0.0012, range: 420, pellets: 1, auto: false, hs: 2.4, zoom: 18, w: 8, bots: 8 },
+  burst:   { name: 'Tri-Burst Rifle', short: 'Burst', ammo: 'medium', dmg: 27, rate: 2.6, mag: 21, reload: 2.4, spread: 0.011, range: 160, pellets: 1, auto: false, burst: 3, hs: 1.7, w: 11, bots: 14 },
   rocket:  { name: 'Orange Boom Cannon', short: 'Cannon', ammo: 'rockets', dmg: 100, rate: 0.4, mag: 1, reload: 3.2, spread: 0.004, range: 300, pellets: 1, auto: false, hs: 1, rocket: true, w: 4, bots: 3 },
 };
 G.AMMO = {
@@ -31,11 +32,14 @@ G.HEALS = {
   minishield:{ name: 'Small Shield Potion', hp: 0, cap: 100, sh: 25, shcap: 50, time: 2.5, stack: 6, color: '#6ec6ff', hex: 0x6ec6ff, w: 20, n: [1, 2] },
   shield:    { name: 'Shield Potion', hp: 0, sh: 50, shcap: 100, time: 5, stack: 3, color: '#2f7bff', hex: 0x2f7bff, w: 9, n: [1, 1] },
   slurp:     { name: 'Slurp Bottle', hp: 25, cap: 100, sh: 25, shcap: 100, time: 3.2, stack: 2, color: '#38e8ff', hex: 0x38e8ff, w: 6, n: [1, 1] },
+  berries:   { name: 'Shield Berries', hp: 0, sh: 10, shcap: 100, time: 1.0, stack: 10, color: '#5aa8ff', hex: 0x5aa8ff, w: 12, n: [3, 6] },
+  hopfizz:   { name: 'Hop Fizz', hp: 0, sh: 0, effect: 'lowgrav', dur: 20, time: 1.2, stack: 3, color: '#b8ff5a', hex: 0xb8ff5a, w: 5, n: [1, 2] },
   chug:      { name: 'Chug Jug', hp: 100, cap: 100, sh: 100, shcap: 100, time: 12, stack: 1, color: '#3dffb4', hex: 0x3dffb4, w: 3, n: [1, 1] },
 };
 G.GADGETS = {
   tnt:       { name: 'Dynamite Bundle', short: 'TNT', color: '#ff4a3a', hex: 0xff4a3a, w: 7, n: [1, 3], stack: 6, fuse: 2.6, dmg: 120, radius: 7 },
   launchpad: { name: 'Launch Pad Trap', short: 'Launch Pad', color: '#ffd23a', hex: 0xffd23a, w: 6, n: [1, 2], stack: 3 },
+  smoke:     { name: 'Smoke Canister', short: 'Smoke', color: '#9aa6b8', hex: 0x9aa6b8, w: 6, n: [1, 2], stack: 4, fuse: 1.4, radius: 6, life: 14 },
   spike:     { name: 'Spike Floor Trap', short: 'Spike Trap', color: '#c8ccd6', hex: 0xc8ccd6, w: 5, n: [1, 2], stack: 3, dmg: 45 },
 };
 G.PICKAXES = [

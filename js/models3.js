@@ -39,6 +39,13 @@ function buildWeapon(id, acc) {
     b.box(0.062, 0.2, 0.09, blk, 0, -0.17, -0.1, 0.15, 0, 0); b.box(0.06, 0.12, 0.085, blk, 0, -0.3, -0.03, 0.35, 0, 0); b.box(0.064, 0.016, 0.092, acc, 0, -0.34, -0.015, 0.35, 0, 0, true);
     b.box(0.066, 0.17, 0.085, blk, 0, -0.14, 0.12, 0.35, 0, 0); b.cyl(0.03, 0.28, blk, 0, 0.0, 0.3, 'z'); b.box(0.085, 0.15, 0.22, tan, 0, -0.02, 0.48, -0.04, 0, 0); b.box(0.09, 0.17, 0.04, 0x14161b, 0, -0.02, 0.6);
     b.box(0.096, 0.02, 0.36, acc, 0, 0.0, -0.6, 0, 0, 0, true);
+  } else if (id === 'burst') { // v5 Tri-Burst Rifle: slate bullpup body, teal panels, top rail with a short scope, rarity stripe
+    const sl = 0x5a6474, slD = 0x3e4552, tl = 0x2ec4b6;
+    b.box(0.1, 0.13, 0.62, sl, 0, 0, -0.1); b.box(0.09, 0.07, 0.5, slD, 0, 0.09, -0.32); b.box(0.102, 0.05, 0.3, tl, 0, -0.02, -0.12); b.box(0.06, 0.1, 0.22, slD, 0, -0.03, -0.62);
+    b.cyl(0.02, 0.36, blk, 0, 0.02, -0.92, 'z'); b.cyl(0.034, 0.1, blk, 0, 0.02, -1.12, 'z', 0.028, 6); for (let i = 0; i < 3; i++) b.box(0.075, 0.012, 0.03, blk, 0, 0.13, -0.18 - i * 0.08);
+    b.cyl(0.034, 0.24, blk, 0, 0.19, -0.2, 'z'); b.cyl(0.04, 0.03, 0x14161b, 0, 0.19, -0.33, 'z'); b.box(0.02, 0.05, 0.02, blk, 0, 0.15, -0.12); b.box(0.02, 0.05, 0.02, blk, 0, 0.15, -0.28);
+    b.box(0.062, 0.2, 0.09, blk, 0, -0.17, -0.02, 0.15, 0, 0); b.box(0.06, 0.16, 0.08, blk, 0, -0.16, 0.2, -0.2, 0, 0); b.box(0.09, 0.14, 0.2, sl, 0, -0.01, 0.32); b.box(0.095, 0.16, 0.04, 0x14161b, 0, -0.01, 0.43);
+    b.box(0.104, 0.02, 0.4, acc, 0, 0.05, -0.1, 0, 0, 0, true);
   } else if (id === 'smg') { // tactical SMG
     const gm = 0x3a404c;
     b.box(0.088, 0.12, 0.36, blk, 0, 0, -0.08); b.box(0.074, 0.025, 0.4, gm, 0, 0.074, -0.1); for (let i = 0; i < 7; i++) b.box(0.08, 0.016, 0.014, 0x707886, 0, 0.088, 0.06 - i * 0.055);
@@ -191,9 +198,9 @@ function segGeos(skin) {
   GG.low = G.mergeParts(all, false); E.geos = GG; return E;
 }
 /* head parts were authored around the head pivot: bake the pivot offset only for the low LOD merge (done above); torso etc. are absolute. */
-const HOLD = { pistol: { z: -0.12, s: 1.25, mz: -0.36 }, dual: { z: -0.12, s: 1.3, mz: -0.36 }, shotgun: { z: -0.2, s: 1.05, mz: -0.98 }, ar: { z: -0.2, s: 1.0, mz: -1.2 }, smg: { z: -0.12, s: 1.1, mz: -0.72 }, sniper: { z: -0.05, s: 0.82, mz: -1.56 }, rocket: { z: 0.12, s: 0.85, mz: -1.28, f: 2 } };
+const HOLD = { pistol: { z: -0.12, s: 1.25, mz: -0.36 }, dual: { z: -0.12, s: 1.3, mz: -0.36 }, shotgun: { z: -0.2, s: 1.05, mz: -0.98 }, ar: { z: -0.2, s: 1.0, mz: -1.2 }, burst: { z: -0.2, s: 1.0, mz: -1.2 }, smg: { z: -0.12, s: 1.1, mz: -0.72 }, sniper: { z: -0.05, s: 0.82, mz: -1.56 }, rocket: { z: 0.12, s: 0.85, mz: -1.28, f: 2 } };
 /* hand-grip points (weaponModel space, before HOLD.s): g = right-hand grip, f = left-hand fore-grip; ax = arm+forearm aim angle the holder cancels */
-const GRIP = { pistol: { g: [0, -0.12, 0.03], ax: 1.82 }, dual: { g: [0, -0.12, 0.03], ax: 1.82 }, shotgun: { g: [0, -0.1, 0.15], f: [0, -0.08, -0.5], ax: 2.08 }, ar: { g: [0, -0.18, 0.08], f: [0, -0.1, -0.62], ax: 2.25 }, smg: { g: [0, -0.2, 0.05], f: [0, -0.1, -0.35], ax: 2.25 }, sniper: { g: [0, -0.08, 0.3], f: [0, -0.05, -0.6], ax: 2.45 }, rocket: { g: [0, -0.1, -0.45], f: [0, -0.15, -0.95], ax: 2.5 } };
+const GRIP = { pistol: { g: [0, -0.12, 0.03], ax: 1.82 }, dual: { g: [0, -0.12, 0.03], ax: 1.82 }, shotgun: { g: [0, -0.1, 0.15], f: [0, -0.08, -0.5], ax: 2.08 }, ar: { g: [0, -0.18, 0.08], f: [0, -0.1, -0.62], ax: 2.25 }, burst: { g: [0, -0.18, -0.02], f: [0, -0.1, -0.55], ax: 2.25 }, smg: { g: [0, -0.2, 0.05], f: [0, -0.1, -0.35], ax: 2.25 }, sniper: { g: [0, -0.08, 0.3], f: [0, -0.05, -0.6], ax: 2.45 }, rocket: { g: [0, -0.1, -0.45], f: [0, -0.15, -0.95], ax: 2.5 } };
 G.GRIP = GRIP;
 G.makeCharacter = function (skin) {
   const E = segGeos(skin), GG = E.geos, O = E.O; const mat = G.vcMat; const PV = GG.piv || { shx: 0.46, hipx: 0.17 }; const om = GG.piv ? (G.outlineThin || (G.outlineThin = (() => { const m = G.outlineMat.clone(); m.uniforms.w.value = 0.012; return m; })())) : G.outlineMat;

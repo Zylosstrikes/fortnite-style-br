@@ -63,7 +63,7 @@ G.Audio = (function () {
     reload: (v, p) => { tone(900, 0.04, 'square', 0.12 * v, 0, 0, p); tone(600, 0.05, 'square', 0.12 * v, 0, 0.18, p); tone(1100, 0.04, 'square', 0.1 * v, 0, 0.5, p); },
     empty: (v, p) => tone(200, 0.05, 'square', 0.12 * v, 0, 0, p),
     pickup: (v) => { tone(660, 0.07, 'triangle', 0.25 * v); tone(990, 0.1, 'triangle', 0.25 * v, 0, 0.06); },
-    chest: (v, p) => { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.18, 'triangle', 0.25 * v, 0, i * 0.08, p)); },
+    chest: (v, p, r) => { const n = 3 + (r || 0), base = [523, 587, 659, 784, 880, 1047, 1175, 1319]; for (let i = 0; i < n; i++) tone(base[i] * (r >= 3 ? 1.0 : 1), 0.18, 'triangle', 0.25 * v, 0, i * 0.07, p); if (r >= 3) tone(base[n - 1] * 2, 0.4, 'sine', 0.12 * v, 0, n * 0.07, p); }, // v5 longer arpeggio for rarer chests
     hit: (v) => tone(1500, 0.05, 'square', 0.14 * v, 900),
     headshot: (v) => { tone(2000, 0.08, 'square', 0.18 * v, 1200); tone(1000, 0.1, 'triangle', 0.18 * v, 0, 0.03); },
     hurt: (v) => { tone(160, 0.18, 'sawtooth', 0.3 * v, 70); noise(0.1, 0.2 * v, 1200, 'lowpass'); },
@@ -98,16 +98,34 @@ G.Audio = (function () {
     stepst: (v, p) => { noise(0.05, 0.17 * v, 2200 + Math.random() * 600, 'bandpass', p); tone(320 + Math.random() * 60, 0.03, 'triangle', 0.04 * v, 200, 0, p); },
     stepm: (v, p) => { noise(0.04, 0.12 * v, 3400, 'bandpass', p); tone(620 + Math.random() * 120, 0.09, 'triangle', 0.06 * v, 560, 0, p); },
     stepsn: (v, p) => { noise(0.12, 0.14 * v, 900 + Math.random() * 300, 'lowpass', p, 0, 300); },
+    burst: (v, p) => { noise(0.08, 0.5 * v, 3600, 'bandpass', p, 0, 900); tone(250, 0.06, 'square', 0.16 * v, 80, 0, p); },
+    munch: (v, p) => { for (let i = 0; i < 3; i++) noise(0.05, 0.2 * v, 1400 + i * 300, 'bandpass', p, i * 0.12); },
+    boing: (v, p) => { tone(180, 0.35, 'sine', 0.3 * v, 720, 0, p); tone(360, 0.25, 'triangle', 0.1 * v, 900, 0.05, p); },
+    crit: (v, p) => { tone(1320, 0.08, 'triangle', 0.22 * v, 0, 0, p); tone(1760, 0.12, 'triangle', 0.18 * v, 0, 0.05, p); },
+    build_wood: (v, p) => { noise(0.1, 0.5 * v, 700, 'lowpass', p); tone(160, 0.08, 'square', 0.15 * v, 90, 0, p); tone(240, 0.05, 'triangle', 0.08 * v, 0, 0.04, p); },
+    build_stone: (v, p) => { noise(0.14, 0.55 * v, 420, 'lowpass', p); tone(110, 0.1, 'square', 0.18 * v, 60, 0, p); },
+    build_metal: (v, p) => { noise(0.08, 0.35 * v, 2600, 'bandpass', p); tone(420, 0.18, 'triangle', 0.14 * v, 380, 0, p); tone(630, 0.14, 'triangle', 0.07 * v, 0, 0.02, p); },
+    brk_wood: (v, p) => { noise(0.35, 0.6 * v, 1400, 'lowpass', p, 0, 200); tone(140, 0.12, 'sawtooth', 0.1 * v, 60, 0.03, p); },
+    brk_stone: (v, p) => { noise(0.5, 0.7 * v, 800, 'lowpass', p, 0, 90); },
+    brk_metal: (v, p) => { noise(0.3, 0.45 * v, 3000, 'bandpass', p, 0, 600); tone(520, 0.4, 'triangle', 0.14 * v, 300, 0, p); },
+    edit: (v, p) => { tone(880, 0.05, 'square', 0.1 * v, 0, 0, p); noise(0.08, 0.3 * v, 1800, 'bandpass', p, 0.03); },
+    smoke: (v, p) => { noise(1.6, 0.4 * v, 1600, 'highpass', p, 0, 500); tone(90, 0.3, 'sine', 0.2 * v, 50, 0, p); },
+    chesthum: (v, p) => { tone(392, 0.9, 'sine', 0.08 * v, 0, 0, p); tone(587, 0.9, 'sine', 0.05 * v, 0, 0.1, p); tone(784, 0.6, 'sine', 0.03 * v, 0, 0.3, p); },
+    pk_weapon: (v) => { noise(0.08, 0.25 * v, 1800, 'bandpass'); tone(330, 0.06, 'square', 0.1 * v, 0, 0.04); tone(660, 0.08, 'triangle', 0.15 * v, 0, 0.08); },
+    pk_ammo: (v) => { for (let i = 0; i < 3; i++) tone(2000 + i * 300, 0.03, 'triangle', 0.08 * v, 0, i * 0.04); },
+    pk_heal: (v) => { tone(523, 0.1, 'sine', 0.2 * v); tone(784, 0.14, 'sine', 0.18 * v, 0, 0.07); },
+    pk_gadget: (v) => { tone(440, 0.06, 'square', 0.1 * v); tone(330, 0.08, 'square', 0.1 * v, 0, 0.06); },
+    pk_mats: (v) => { noise(0.06, 0.2 * v, 900, 'lowpass'); tone(500, 0.05, 'triangle', 0.1 * v, 0, 0.03); },
   };
-  const maxD = { dual: 120, shotgun: 160, sniper: 300, rocket: 220, explosion: 300, ar: 180, smg: 140, pistol: 120, reload: 30, build: 60, harvest: 50, break: 90, emote: 40, crash: 80, step: 25, steps: 25, stepb: 25, stepst: 25, stepm: 28, stepsn: 25, slide: 40, mantle: 30, whiz: 20, shieldbreak: 60, chest: 40, splash: 40 };
+  const maxD = { dual: 120, shotgun: 160, sniper: 300, rocket: 220, explosion: 300, ar: 180, smg: 140, pistol: 120, reload: 30, build: 60, harvest: 50, break: 90, emote: 40, crash: 80, step: 25, steps: 25, stepb: 25, stepst: 25, stepm: 28, stepsn: 25, slide: 40, mantle: 30, whiz: 20, shieldbreak: 60, chest: 40, splash: 40, burst: 175, munch: 20, boing: 30, crit: 40, build_wood: 60, build_stone: 60, build_metal: 60, brk_wood: 90, brk_stone: 90, brk_metal: 90, edit: 40, smoke: 70, chesthum: 16 };
   return {
     L, init, tone, noise, get ctx() { return ctx; },
-    play(name, vol, pan) { if (!ctx || muted) return; const f = S[name]; if (f) f(vol === undefined ? 1 : vol, pan || 0); },
-    at(name, x, y, z, vol) {
+    play(name, vol, pan, ex) { if (!ctx || muted) return; const f = S[name]; if (f) f(vol === undefined ? 1 : vol, pan || 0, ex); },
+    at(name, x, y, z, vol, ex) {
       if (!ctx || muted) return; const dx = x - L.x, dz = z - L.z, dy = y - L.y; const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
       const md = maxD[name] || 100; if (d > md) return; const v = Math.pow(1 - d / md, 1.6) * (vol === undefined ? 1 : vol);
       const rx = Math.cos(L.yaw), rz = -Math.sin(L.yaw); const pan = d > 0.5 ? (dx * rx + dz * rz) / d : 0;
-      const f = S[name]; if (f) f(v, pan);
+      const f = S[name]; if (f) f(v, pan, ex);
     },
     toggleMute() { muted = !muted; if (master) master.gain.value = muted ? 0 : 0.45; return muted; },
     get muted() { return muted; },

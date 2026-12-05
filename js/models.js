@@ -18,6 +18,9 @@ G.gadgetModel = function (id) {
   if (id === 'tnt') { for (const [x, z] of [[-0.06, 0], [0.06, 0], [0, 0.09]]) { const c = new T.Mesh(new T.CylinderGeometry(0.05, 0.05, 0.34, 10), G.mat(0xe8302a, { emissive: 0x5a0a08, emissiveIntensity: 0.5 })); c.position.set(x, 0, z - 0.03); c.castShadow = true; g.add(c); bx(g, 0.002, 0.002, 0.002, 0xffffff, x, 0.17, z); }
     for (const y of [-0.09, 0.09]) { const b = new T.Mesh(new T.CylinderGeometry(0.115, 0.115, 0.045, 10), G.mat(0x3a3f4a)); b.position.set(0, y, 0.0); g.add(b); }
     const f = new T.Mesh(new T.CylinderGeometry(0.008, 0.008, 0.18, 4), G.mat(0x222222)); f.position.set(0, 0.26, 0); f.rotation.z = 0.5; g.add(f); const sp = new T.Mesh(new T.SphereGeometry(0.03, 6, 5), new T.MeshBasicMaterial({ color: 0xffb030 })); sp.position.set(0.045, 0.34, 0); g.add(sp); g.userData.spark = sp; }
+  else if (id === 'smoke') { // v5 smoke canister: grey can, green band, top pin ring
+    const c = new T.Mesh(new T.CylinderGeometry(0.075, 0.075, 0.26, 12), G.mat(0x8a94a4)); c.castShadow = true; g.add(c); const band = new T.Mesh(new T.CylinderGeometry(0.078, 0.078, 0.06, 12), G.mat(0x56c26a, { emissive: 0x1a5a22, emissiveIntensity: 0.4 })); g.add(band);
+    const top = new T.Mesh(new T.CylinderGeometry(0.05, 0.07, 0.04, 10), G.mat(0x3a3f4a)); top.position.y = 0.15; g.add(top); const ring = new T.Mesh(new T.TorusGeometry(0.04, 0.008, 5, 12), G.mat(0xd8dde4)); ring.position.set(0.05, 0.19, 0); ring.rotation.y = 1.2; g.add(ring); }
   else if (id === 'launchpad') { g.add(G.makeTrapMesh('launchpad')); g.children[0].scale.setScalar(0.22); }
   else { g.add(G.makeTrapMesh('spike')); g.children[0].scale.setScalar(0.22); }
   return g;
@@ -42,6 +45,13 @@ G.makeCar = function (col) {
 };
 
 /* ---------- chest (two styles: 'wood' gold-trim, 'metal' blue metallic) ---------- */
+G.makeAmmoBox = function () { // v5 original olive ammo crate with a hinged lid and bullet stencil
+  const g = new T.Group(), body = new T.Group(), lid = new T.Group(); g.add(body); lid.position.set(0, 0.4, -0.25); g.add(lid);
+  bx(body, 0.9, 0.4, 0.5, 0x5b6b3a, 0, 0.2, 0); bx(body, 0.92, 0.06, 0.52, 0x3e4a28, 0, 0.03, 0); for (const sx of [-0.38, 0.38]) bx(body, 0.06, 0.42, 0.52, 0x3e4a28, sx, 0.21, 0);
+  bx(body, 0.3, 0.12, 0.02, 0xe8d36a, 0, 0.24, 0.26); for (let i = 0; i < 3; i++) bx(body, 0.04, 0.09, 0.02, 0x2a2a2a, -0.06 + i * 0.06, 0.24, 0.272); for (const sx of [-0.25, 0.25]) bx(body, 0.08, 0.06, 0.04, 0x8a8f96, sx, 0.36, 0.26);
+  bx(lid, 0.92, 0.1, 0.52, 0x66783f, 0, 0.05, 0.25); bx(lid, 0.4, 0.04, 0.1, 0x2a2f1c, 0, 0.11, 0.25);
+  g.userData.body = body; g.userData.lid = lid; return g;
+};
 G.makeChest = function (style, rar) {
   style = style || 'wood'; rar = rar === undefined ? 1 : rar; const rc = G.RARITY[rar].hex;
   const g = new T.Group(); const body = new T.Group(); g.add(body); const lid = new T.Group(); lid.position.set(0, 0.55, -0.35); g.add(lid);
@@ -87,6 +97,13 @@ G.makeHealModel = function (id) {
     for (let i = 0; i < 3; i++) { const a = i * Math.PI * 2 / 3 + 0.3; const w = bx(g, 0.15, 0.3, 0.035, 0x3dffc8, Math.sin(a) * 0.205, 0.0, Math.cos(a) * 0.205, { emissive: 0x2dffd0, emissiveIntensity: 1.1 }); w.rotation.y = a; const f = bx(g, 0.17, 0.02, 0.045, 0x6a727e, Math.sin(a) * 0.205, 0.0, Math.cos(a) * 0.205); f.rotation.y = a; }
     for (let i = 0; i < 3; i++) { const a = i * Math.PI * 2 / 3 + 0.3 + Math.PI / 3; const st = bx(g, 0.08, 0.34, 0.03, 0x8a929e, Math.sin(a) * 0.205, 0, Math.cos(a) * 0.205); st.rotation.y = a; }
     const glow = new T.Mesh(new T.SphereGeometry(0.34, 10, 8), new T.MeshBasicMaterial({ color: 0x3dffc8, transparent: true, opacity: 0.14, blending: T.AdditiveBlending, depthWrite: false })); g.add(glow); g.position.y = 0.2; }
+  else if (id === 'berries') { // v5 cluster of glowing blue berries on a leafy sprig
+    const bm = G.mat(0x4a9cff, { emissive: 0x1a4fb0, emissiveIntensity: 0.7 }); for (const [x, y, z] of [[0, 0.02, 0], [0.09, 0, 0.04], [-0.08, 0.01, 0.05], [0.03, 0.0, -0.09], [-0.04, 0.1, -0.02], [0.05, 0.1, 0.02]]) { const s = new T.Mesh(new T.SphereGeometry(0.065, 8, 6), bm); s.position.set(x, y, z); g.add(s); }
+    const lf = bx(g, 0.16, 0.012, 0.07, 0x3fae4a, 0.02, 0.17, 0); lf.rotation.z = 0.4; const st = bx(g, 0.015, 0.12, 0.015, 0x5a4a2a, 0, 0.14, 0); g.position.y = 0.08; }
+  else if (id === 'hopfizz') { // v5 lime soda can with springy coil logo
+    const c = new T.Mesh(new T.CylinderGeometry(0.09, 0.09, 0.26, 12), G.mat(0xb8ff5a, { emissive: 0x4a8a10, emissiveIntensity: 0.35 })); c.castShadow = true; g.add(c);
+    for (const y of [-0.13, 0.13]) { const r = new T.Mesh(new T.CylinderGeometry(0.085, 0.085, 0.02, 12), G.mat(0xd8dde4)); r.position.y = y; g.add(r); }
+    const coil = new T.Mesh(new T.TorusGeometry(0.05, 0.012, 5, 14), G.mat(0x2a6a1a)); coil.position.set(0, 0.0, 0.088); g.add(coil); bx(g, 0.04, 0.01, 0.02, 0x9aa2ad, 0.02, 0.145, 0); g.position.y = 0.13; }
   else if (id === 'shield') flask(g, 1.25, 0x2f7bff, 0x9fd0ff);
   else if (id === 'minishield') flask(g, 0.78, 0x4ab0ff, 0xb5e2ff);
   else if (id === 'slurp') { // slim cyan-green bottle with white label band and straw cap
@@ -102,7 +119,7 @@ G.pickupIcon = function (item) {
   const g = new T.Group();
   if (item.kind === 'weapon') { const w = G.weaponModel(item.w, G.RARITY[item.rarity].hex); w.scale.setScalar(item.w === 'dual' ? 1.5 : 1.7); w.rotation.y = Math.PI / 2; w.position.y = 0.0; g.add(w); }
   else if (item.kind === 'ammo') { const a = G.AMMO[item.t]; bx(g, 0.4, 0.26, 0.28, a.hex, 0, 0, 0, { emissive: a.hex, emissiveIntensity: 0.25 }); bx(g, 0.42, 0.06, 0.3, 0x333333, 0, 0.05, 0); for (let i = 0; i < 3; i++) bx(g, 0.06, 0.2, 0.06, 0xffe39a, -0.1 + i * 0.1, 0.22, 0); }
-  else if (item.kind === 'gadget') { const m = G.gadgetModel(item.id); if (item.id !== 'tnt') { m.children[0].scale.setScalar(0.34); } m.position.y = 0.2; g.add(m); }
+  else if (item.kind === 'gadget') { const m = G.gadgetModel(item.id); if (item.id !== 'tnt' && item.id !== 'smoke') { m.children[0].scale.setScalar(0.34); } m.position.y = 0.2; g.add(m); }
   else g.add(G.makeHealModel(item.id));
   iconCache[key] = g; return g.clone();
 };

@@ -137,7 +137,7 @@ document.addEventListener('pointerlockchange', () => {
   if (state.phase === 'playing' && !locked && !state.mapOpen && !state.helpOpen && !state.ended && !G.touchOn && !NOLOCK && !G.lockFailed) { state.paused = true; $('pause').classList.remove('hidden'); }
   else if (locked) { state.paused = false; $('pause').classList.add('hidden'); }
 });
-const kick = { p: 0, y: 0 }; const ADS_FOV = { ar: 58, smg: 62, pistol: 62, dual: 64, shotgun: 64, rocket: 60 };
+const kick = { p: 0, y: 0 }; const ADS_FOV = { ar: 58, burst: 52, smg: 62, pistol: 62, dual: 64, shotgun: 64, rocket: 60 };
 G.hooks.recoil = function (p, y) { pitch = G.clamp(pitch + p * 0.35, -pitchMax(), pitchMax()); yaw += y * 0.4; kick.p += p * 0.65; kick.y += y * 0.6; };   // part of the kick stays, the rest springs back
 G.hooks.land = function (a, imp) { if (a === G.view) camFX.dip = Math.min(0.5, (camFX.dip || 0) + imp * 0.025); };
 G.hooks.death = function (a, killer, wname) {
@@ -164,7 +164,7 @@ const act = {
   build(t) { const a = G.player; if (!a.alive || a.state !== 'ground' || a.vehicle) return; if (a.buildMode && a.buildType === t) { a.buildMode = false; } else { a.buildMode = true; a.buildType = t; a.action = null; a.reloading = 0; a.swing = 0; } G.updateHeld(a); G.Audio.play('click', 0.5); },
   slot(i) { const a = G.player; if (a.alive && a.state === 'ground') { if (a.inv[i]) G.selectSlot(a, i); } },
   cycle(dir) { const a = G.player; if (!a.alive || a.state !== 'ground') return; let i = a.sel; for (let k = 0; k < 6; k++) { i = (i + dir + 6) % 6; if (a.inv[i]) { G.selectSlot(a, i); break; } } },
-  mat() { const a = G.player; const o = ['wood', 'stone', 'metal']; a.buildMat = o[(o.indexOf(a.buildMat) + 1) % 3]; G.Audio.play('click', 0.5); },
+  mat() { const a = G.player; const o = ['wood', 'stone', 'metal']; a.buildMat = o[(o.indexOf(a.buildMat) + 1) % 3]; G.Audio.play('click', 0.5); G.UI.toast(a.buildMat.toUpperCase() + ' · ' + a.mats[a.buildMat], 900, true); },
   edit() { const a = G.player; if (!a.alive || a.state !== 'ground') return; const d = camDir(); G.Build.edit(a, camera.position.x, camera.position.y, camera.position.z, d.x, d.y, d.z); },
   emote(n) { if (G.player.alive) G.startEmote(G.player, n); },
   map() { toggleMap(); },
@@ -385,18 +385,25 @@ function updatePill() { // label of the primary-mouse action for the current ite
   const t = a.buildMode ? 'PLACE' : !it ? 'FIRE' : it.type === 'pickaxe' ? 'SWING / HARVEST' : it.type === 'weapon' ? 'FIRE' : it.type === 'gadget' ? 'THROW / USE' : 'USE'; if (t !== pillTxt) { pillTxt = t; e.lastChild.textContent = t; }
   const cp = $('ctrlPill'); const on = !state.mapOpen && a.alive && a.state === 'ground' && !a.vehicle; if (cp.style.display !== (on ? '' : 'none')) cp.style.display = on ? '' : 'none';
 }
+function lootSub(a, it) { // v5 prompt detail line: weapon stats, heal amounts, and what a full inventory would swap out
+  let s = ''; if (it.kind === 'weapon') { const W = G.WEAPONS[it.w], R = G.RARITY[it.rarity]; s = 'DMG ' + Math.round(W.dmg * R.mult) + (W.pellets > 1 ? '×' + W.pellets : '') + ' · ' + (W.burst ? W.burst + '-RD BURST' : W.rate + '/s') + ' · MAG ' + W.mag;
+    const full = [1, 2, 3, 4, 5].every(i => a.inv[i]); if (full) { const cur = a.inv[a.sel]; s += cur && a.sel >= 1 ? ' · <b>SWAP</b> for ' + G.itemName(cur.type === 'weapon' ? { kind: 'weapon', w: cur.w, rarity: cur.rarity } : { kind: cur.type, id: cur.id, n: cur.n }) : ' · <b>FULL</b> — select a slot to swap'; } }
+  else if (it.kind === 'heal') { const h = G.HEALS[it.id]; s = h.effect === 'lowgrav' ? 'Low gravity for ' + h.dur + 's' : (h.hp ? '+' + h.hp + ' HP ' : '') + (h.sh ? '+' + h.sh + ' SHIELD ' : '') + '· ' + h.time + 's'; }
+  else if (it.kind === 'gadget' && it.id === 'smoke') s = 'Thick cloud for ' + G.GADGETS.smoke.life + 's · blocks enemy sight';
+  return s;
+}
 function findInteract() {
   const a = G.player; if (!a.alive || a.state !== 'ground') return null; if (a.vehicle) return { kind: 'exit', text: 'Exit vehicle' };
   let best = null, bd = 99;
-  const c = G.nearestChest(a, 3.4); if (c) { const d = Math.hypot(c.x - a.x, c.z - a.z); best = { kind: 'chest', o: c, text: c.kind === 'llama' ? 'Smash Supply Llama' : c.kind === 'truck' ? 'Open Armored Truck' : 'Open ' + (c.style === 'metal' ? 'Blue Metal' : 'Wooden') + ' Chest (' + G.RARITY[c.rar].name + ')', color: G.RARITY[c.rar].color }; bd = d; }
-  const l = G.nearestLoot(a, 3.2); if (l) { const d = Math.hypot(l.x - a.x, l.z - a.z); if (d < bd) { bd = d; best = { kind: 'loot', o: l, text: 'Pick up ' + G.itemName(l.item), color: G.RARITY[l.item.rarity !== undefined ? l.item.rarity : 0].color }; } }
+  const c = G.nearestChest(a, 3.4); if (c) { const d = Math.hypot(c.x - a.x, c.z - a.z); best = { kind: 'chest', o: c, text: c.kind === 'llama' ? 'Smash Supply Llama' : c.kind === 'truck' ? 'Open Armored Truck' : c.kind === 'ammobox' ? 'Open Ammo Box' : 'Open ' + (c.style === 'metal' ? 'Blue Metal' : 'Wooden') + ' Chest (' + G.RARITY[c.rar].name + ')', color: G.RARITY[c.rar].color }; bd = d; }
+  const l = G.nearestLoot(a, 3.2); if (l) { const d = Math.hypot(l.x - a.x, l.z - a.z); if (d < bd) { bd = d; best = { kind: 'loot', o: l, text: 'Pick up ' + G.itemName(l.item), sub: lootSub(a, l.item), color: G.RARITY[l.item.rarity !== undefined ? l.item.rarity : 0].color }; } }
   const v = G.nearestVehicle(a, 3.4); if (v) { const d = Math.hypot(v.x - a.x, v.z - a.z); if (d < bd) { bd = d; best = { kind: 'veh', o: v, text: 'Drive Buggy' }; } }
   if (!best && G.Extras) { const b = a.hideLock ? a.hideLock : G.Extras.nearestBush(a, 3.4); if (b && (a.hideLock || Math.hypot(b.x - a.x, b.z - a.z) > b.r * 0.6)) best = { kind: 'bush', o: b, text: a.hideLock ? 'Leave bush' : 'Hide in bush' }; }
   return best;
 }
 function interact() {
   const a = G.player; if (!a.alive || state.paused) return; const t = findInteract(); if (!t) { if (a.state === 'ground' && !a.vehicle) G.UI.toast('Nothing to use here · E = chest / loot / vehicle / bush · FIRE = Left Click', 1700, true); return; }
-  if (t.kind === 'exit') G.exitVehicle(a); else if (t.kind === 'chest') { G.World.openChest(t.o, a); G.Audio.play('chest'); } else if (t.kind === 'loot') G.pickupLoot(a, t.o); else if (t.kind === 'veh') G.enterVehicle(a, t.o); else if (t.kind === 'bush') { if (a.hideLock) { const b = a.hideLock; a.hideLock = null; a.x = b.x - Math.sin(a.yaw) * (b.r + 1.4); a.z = b.z - Math.cos(a.yaw) * (b.r + 1.4); } else { G.Extras.enterBush(a, t.o); G.UI.toast('Hidden in the bush', 900, true); } }
+  if (t.kind === 'exit') G.exitVehicle(a); else if (t.kind === 'chest') { G.World.openChest(t.o, a); G.Audio.play('chest', 1, 0, t.o.rar); } else if (t.kind === 'loot') G.pickupLoot(a, t.o); else if (t.kind === 'veh') G.enterVehicle(a, t.o); else if (t.kind === 'bush') { if (a.hideLock) { const b = a.hideLock; a.hideLock = null; a.x = b.x - Math.sin(a.yaw) * (b.r + 1.4); a.z = b.z - Math.cos(a.yaw) * (b.r + 1.4); } else { G.Extras.enterBush(a, t.o); G.UI.toast('Hidden in the bush', 900, true); } }
 }
 
 /* ================= loot visuals / culling ================= */
@@ -408,10 +415,22 @@ function updateLootViz(dt) {
     lootT = 0.25; const cand = []; const L = G.loot; for (let i = 0; i < L.length; i++) { const l = L[i]; if (l.taken) continue; const d = (l.x - cx) ** 2 + (l.z - cz) ** 2; if (d < 110 * 110) cand.push([d, l]); }
     cand.sort((a, b) => a[0] - b[0]); const want = new Set(cand.slice(0, lootViz.length).map(c => c[1]));
     for (const v of lootViz) if (v.cur && !want.has(v.cur)) { v.cur = null; v.g.visible = false; } const have = new Set(lootViz.map(v => v.cur).filter(Boolean));
-    for (const l of want) { if (have.has(l)) continue; const v = lootViz.find(q => !q.cur); if (!v) break; v.cur = l; v.g.visible = true; v.g.position.set(l.x, l.y, l.z); while (v.holder.children.length) v.holder.remove(v.holder.children[0]); const ic = G.pickupIcon(l.item); v.holder.add(ic); const col = G.itemColor(l.item); v.beam.material.color.setHex(col); v.ring.material.color.setHex(col); v.beam.visible = l.item.kind !== 'ammo' || true; }
+    for (const l of want) { if (have.has(l)) continue; const v = lootViz.find(q => !q.cur); if (!v) break; v.cur = l; v.g.visible = true; v.g.position.set(l.x, l.y, l.z); while (v.holder.children.length) v.holder.remove(v.holder.children[0]); const ic = G.pickupIcon(l.item); v.holder.add(ic); const col = G.itemColor(l.item); v.beam.material.color.setHex(col); v.ring.material.color.setHex(col);
+      const rr = l.item.kind === 'weapon' ? l.item.rarity : l.item.kind === 'ammo' ? -1 : 1; v.rar = rr; v.beam.material.opacity = 0.22; v.ring.scale.setScalar(1); const bs = rr < 0 ? 0.3 : [0.55, 0.75, 1, 1.3, 1.7][rr]; v.beam.scale.set(rr >= 3 ? 1.3 : 1, bs, rr >= 3 ? 1.3 : 1); v.beam.position.y = 3.5 * bs; }
     if (G.loot.length > 1500) G.loot = G.loot.filter(l => !l.taken);
   }
-  const t = G.time; for (const v of lootViz) if (v.cur) { if (v.cur.taken) { v.cur = null; v.g.visible = false; continue; } v.beam.visible = (v.cur.x - camera.position.x) ** 2 + (v.cur.z - camera.position.z) ** 2 > 36; v.holder.rotation.y = t * 1.6; v.holder.position.y = 0.75 + Math.sin(t * 2.5 + v.cur.id) * 0.12; }
+  const t = G.time; for (const v of lootViz) if (v.cur) { if (v.cur.taken) { v.cur = null; v.g.visible = false; continue; } v.beam.visible = (v.cur.x - camera.position.x) ** 2 + (v.cur.z - camera.position.z) ** 2 > 36; v.holder.rotation.y = t * 1.6; v.holder.position.y = 0.75 + Math.sin(t * 2.5 + v.cur.id) * 0.12;
+    const l = v.cur; if (l.pop !== undefined) { const k = G.clamp((t - l.pop) / 0.45, 0, 1); if (k < 1) { v.g.position.set(G.lerp(l.sx, l.x, k), G.lerp(l.sy, l.y, k) + Math.sin(k * Math.PI) * 1.1, G.lerp(l.sz, l.z, k)); } else { v.g.position.set(l.x, l.y, l.z); l.pop = undefined; } } // v5 pop-out arc
+    if (v.rar >= 2) { v.beam.material.opacity = 0.18 + Math.sin(t * (v.rar >= 4 ? 4 : 2.5) + l.id) * 0.07; const rs = 1 + Math.sin(t * 3 + l.id) * 0.08; v.ring.scale.set(rs, rs, rs); } // rarer loot pulses
+    if (v.rar >= 3 && Math.random() < dt * (v.rar >= 4 ? 6 : 2.5) * (G.fxScale || 1) && (l.x - cx) ** 2 + (l.z - cz) ** 2 < 1600) G.FX.spawn(l.x + G.rand(-0.4, 0.4), l.y + G.rand(0.2, 1.2), l.z + G.rand(-0.4, 0.4), 0, G.rand(0.6, 1.4), 0, v.rar >= 4 ? 0xffd34a : 0xc77bff, 0.07, 0.8, -0.2); }
+}
+let chestFxT = 0;
+function updateChestFX(dt) { // v5 chest lid spring-open, idle sparkles and a soft hum near unopened chests
+  for (let i = G.chestAnims.length - 1; i >= 0; i--) { const c = G.chestAnims[i]; c.openT += dt; const k = Math.min(1, c.openT / 0.38), e = 1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * Math.pow(k - 1, 2); c.lid.rotation.x = -1.9 * e; if (c.grp && c.kind === 'chest') c.grp.position.y = c.y + Math.sin(Math.min(1, c.openT / 0.25) * Math.PI) * 0.08; if (k >= 1) { c.lid.rotation.x = -1.9; if (c.grp && c.kind === 'chest') c.grp.position.y = c.y; G.chestAnims.splice(i, 1); } }
+  const p = G.view || G.player; if (!p || state.phase !== 'playing') return; chestFxT -= dt; let near = null, nd = 14;
+  for (const c of G.chests) { if (c.opened || c.falling || c.kind !== 'chest') continue; const dx = c.x - p.x, dz = c.z - p.z; if (Math.abs(dx) > 30 || Math.abs(dz) > 30) continue; const d = Math.hypot(dx, dz, c.y - p.y);
+    if (d < 30 && Math.random() < dt * 3 * (G.fxScale || 1)) G.FX.spawn(c.x + G.rand(-0.5, 0.5), c.y + G.rand(0.5, 1.0), c.z + G.rand(-0.5, 0.5), 0, G.rand(0.5, 1.2), 0, 0xffe27a, 0.06, 0.7, -0.3); if (d < nd) { nd = d; near = c; } }
+  if (near && chestFxT <= 0) { chestFxT = 1.2; G.Audio.at('chesthum', near.x, near.y, near.z, 1); }
 }
 function updateCull(dt) {
   cullT -= dt; if (cullT > 0) return; cullT = 0.3; const cx = camera.position.x, cz = camera.position.z;
@@ -474,6 +493,7 @@ function updatePlayer(dt) {
   { const cr = !!keys.KeyV, edge = cr && !crPrev; crPrev = cr; if (edge && LS.crouchToggle) a.crouchTog = !a.crouchTog; if (edge || touchCrouchEdge) inp.crouchEdge = true; touchCrouchEdge = false;
     inp.crouch = (LS.crouchToggle ? !!a.crouchTog : cr) || touchCrouch; if (inp.crouch && inp.sprint && !a.slide && a.speedNow < 6.4) inp.sprint = false; }
   inp.jumpHeld = !!keys.Space;
+  G.aimPt = G.aimPt || [0, 0, 0]; G.aimPt[0] = aim.x; G.aimPt[1] = aim.y; G.aimPt[2] = aim.z;
   const it = a.inv[a.sel]; inp.ads = mouse.r && a.state === 'ground' && it && it.type === 'weapon' && !a.buildMode;
   if (a.emote && (inp.f || inp.s || keys.Space)) a.emote = null;
   if (a.state === 'ground' && !a.vehicle) { inp.jump = !!keys.Space; }
@@ -481,7 +501,8 @@ function updatePlayer(dt) {
   if (a.state === 'ground' && !a.vehicle && a.alive) {
     G.autoAmmoT = (G.autoAmmoT || 0) - dt; if (G.autoAmmoT <= 0) { G.autoAmmoT = 0.2; G.autoAmmo(a); }
     if (a.buildMode) {
-      if (mouse.l && a.placeCD <= 0) { const sp = G.Build.spec(a, a.buildType); const ok = G.Build.canPlace(a, sp); if (ok) { G.Build.place(a, sp); a.placeCD = 0.11; } else if (mouse.lEdge) { G.UI.toast(a.mats[a.buildMat] < 10 ? 'Not enough ' + a.buildMat : 'Spot taken', 800, true); } }
+      if (mouse.l && a.placeCD <= 0) { const sp = G.Build.spec(a, a.buildType); const ok = G.Build.canPlace(a, sp); if (!ok && a.mats[a.buildMat] < 10) { const alt = ['wood', 'stone', 'metal'].find(k => a.mats[k] >= 10); if (alt) { a.buildMat = alt; G.UI.toast('Out of materials — switched to ' + alt.toUpperCase(), 1100, true); } } // v5 auto-switch
+        const ok2 = ok || G.Build.canPlace(a, sp); if (ok2) { G.Build.place(a, sp); a.placeCD = 0.09; } else if (mouse.lEdge) { G.UI.toast(a.mats[a.buildMat] < 10 ? 'Not enough materials' : 'Spot taken', 800, true); } }
     } else if (mouse.l) {
       if (it && it.type === 'weapon') { const W = G.WEAPONS[it.w]; if (W.auto || mouse.lEdge) G.tryFire(a, aim.x, aim.y, aim.z); }
       else if (it && it.type === 'pickaxe') G.startSwing(a);
@@ -502,7 +523,21 @@ function updateGhost() {
   if (sp.type === 'wall') { m = ghost.wall; m.position.set(sp.cx, sp.lv, sp.cz); m.rotation.y = sp.o ? Math.PI / 2 : 0; }
   else if (sp.type === 'floor') { m = ghost.floor; m.position.set(sp.cx, sp.lv, sp.cz); m.rotation.y = 0; }
   else { m = ghost['ramp' + sp.d]; m.position.set(sp.cx, sp.lv, sp.cz); m.rotation.y = 0; }
-  m.material = ok ? G.previewOK : G.previewBad; m.visible = true;
+  if (!G.previewMats) { G.previewMats = {}; for (const [k, c] of [['wood', 0xffc46b], ['stone', 0xd8d2c4], ['metal', 0x7fd0ff]]) G.previewMats[k] = new T.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.45, depthWrite: false }); }
+  const pm = G.previewMats[a.buildMat] || G.previewOK; pm.opacity = 0.36 + Math.sin(G.time * 6) * 0.08; // v5 ghost tinted by material, gently pulsing
+  m.material = ok ? pm : G.previewBad; m.visible = true;
+}
+let critMark = null, pieceHpT = 0;
+function updateCritMark() { // v5 glowing weak-point on whatever the player is harvesting
+  const a = G.player, b = G.critBox, it = a && a.inv[a.sel]; const show = b && !b.dead && b.crit && it && it.type === 'pickaxe' && a.alive && Math.hypot(b.crit[0] - a.x, b.crit[2] - a.z) < 9;
+  if (!critMark) { critMark = new T.Mesh(new T.RingGeometry(0.16, 0.3, 18), new T.MeshBasicMaterial({ color: 0x7ff0ff, transparent: true, opacity: 0.9, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide })); const dot = new T.Mesh(new T.CircleGeometry(0.1, 12), critMark.material); critMark.add(dot); scene.add(critMark); }
+  critMark.visible = !!show; if (!show) return; const n = b.crit[3]; critMark.position.set(b.crit[0], b.crit[1], b.crit[2]); critMark.lookAt(b.crit[0] + n[0], b.crit[1] + n[1], b.crit[2] + n[2]); if (b.kind === 'tree' || n[1]) critMark.lookAt(camera.position); critMark.scale.setScalar(1 + Math.sin(G.time * 8) * 0.15);
+}
+function updatePieceHp(dt) { // v5 health bar for the build piece under the crosshair
+  pieceHpT -= dt; if (pieceHpT > 0) return; pieceHpT = 0.1; const el = $('pieceHp'); const a = G.player; if (!el || !a) return;
+  let p = null; if (a.alive && a.state === 'ground' && state.phase === 'playing') { const d = camDir(); const r = G.World.raycast(camera.position.x, camera.position.y, camera.position.z, d.x, d.y, d.z, 16); if (r.box && r.box.piece && !r.box.piece.dead) p = r.box.piece; }
+  if (!p) { if (el.style.display !== 'none') el.style.display = 'none'; return; } el.style.display = 'block'; const f = G.clamp(p.hp / p.max, 0, 1);
+  el.innerHTML = '<div class="phb"><i style="width:' + (f * 100).toFixed(0) + '%;background:' + (f < 0.33 ? '#ff5a4a' : f < 0.66 ? '#ffc23a' : '#6dff7a') + '"></i></div><span>' + p.mat.toUpperCase() + ' ' + Math.ceil(p.hp) + ' / ' + p.max + (p.grow ? ' ▲' : '') + '</span>';
 }
 
 /* ================= main loop ================= */
@@ -514,11 +549,11 @@ function simStep(dt) {
   if (!G.debug.noAI) for (const a of G.actors) { if (a.isBot) G.AI.update(a, dt); }
   G.updateVehicles(dt);
   for (const a of G.actors) G.updateActor(a, dt);
-  G.updateExtras(dt); G.updateProjectiles(dt); G.FX.update(dt); G.World.updateClouds(dt); winnerCheck();
+  G.updateExtras(dt); G.updatePieces(dt); G.updateProjectiles(dt); G.FX.update(dt); G.World.updateClouds(dt); winnerCheck();
   const p = G.player; $('busHint').style.display = p.state === 'bus' && p.alive ? 'block' : 'none';
   const ah = $('airHint'); if (p.state === 'freefall') { ah.style.display = 'block'; ah.innerHTML = G.touchOn ? 'Free-falling — stick forward to dive • tap <b>GLIDE</b> (auto at low altitude)' : 'Free-falling — <b>W</b> dive • <b>SPACE</b> deploy glider (auto at low altitude)'; } else if (p.state === 'glide') { ah.style.display = 'block'; ah.innerHTML = 'Gliding — steer to land near buildings & loot'; } else ah.style.display = 'none';
   if (G.waypoint && Math.hypot(p.x - G.waypoint.x, p.z - G.waypoint.z) < 8) G.waypoint = null;
-  promptT -= dt; if (promptT <= 0) { promptT = 0.08; promptTarget = findInteract(); updatePill(); const pe = $('prompt'); if (promptTarget && !state.mapOpen) { pe.style.display = 'block'; pe.innerHTML = '<kbd>E</kbd>' + promptTarget.text; pe.style.borderColor = promptTarget.color || '#fff'; } else pe.style.display = 'none'; }
+  promptT -= dt; if (promptT <= 0) { promptT = 0.08; promptTarget = findInteract(); updatePill(); const pe = $('prompt'); if (promptTarget && !state.mapOpen) { pe.style.display = 'block'; pe.innerHTML = '<kbd>E</kbd>' + promptTarget.text + (promptTarget.sub ? '<div class="psub">' + promptTarget.sub + '</div>' : ''); pe.style.borderColor = promptTarget.color || '#fff'; } else pe.style.display = 'none'; }
 }
 G.simStep = simStep;
 
@@ -527,7 +562,7 @@ function frame(ts) {
   if (state.phase === 'loading') return;
   if (state.phase === 'lobby') { pvRender(dt); return; }
   if (!state.paused && !state.helpOpen) simStep(dt);
-  { const vw = G.view || G.player; G.Audio.ambTick(dt, vw.y, vw.speedNow || 0); } updateCamera(dt); updateGhost(); updateLootViz(dt); updateCull(dt); G.World.cullTrees(camera, G.cullFar);
+  { const vw = G.view || G.player; G.Audio.ambTick(dt, vw.y, vw.speedNow || 0); } updateCamera(dt); updateGhost(); updateLootViz(dt); updateChestFX(dt); updateCritMark(); updatePieceHp(dt); updateCull(dt); G.World.cullTrees(camera, G.cullFar);
   uiT -= dt; G.UI.update(dt); if (G.touchOn) touchUpdate(); G.UI.drawMini(); if (state.mapOpen) G.UI.drawBig();
   renderer.render(scene, camera);
 }

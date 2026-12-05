@@ -3,9 +3,9 @@
 (function () {
 const G = window.G;
 const AI = G.AI = {};
-const WS = { ar: 10, smg: 8, shotgun: 8, sniper: 6, rocket: 5, pistol: 4, dual: 7 };
-const EFF = { ar: 75, smg: 42, pistol: 42, dual: 40, shotgun: 22, sniper: 130, rocket: 60 };
-const PREF = { ar: 28, smg: 18, pistol: 22, dual: 20, shotgun: 9, sniper: 60, rocket: 34 };
+const WS = { burst: 9, ar: 10, smg: 8, shotgun: 8, sniper: 6, rocket: 5, pistol: 4, dual: 7 };
+const EFF = { burst: 70, ar: 75, smg: 42, pistol: 42, dual: 40, shotgun: 22, sniper: 130, rocket: 60 };
+const PREF = { burst: 30, ar: 28, smg: 18, pistol: 22, dual: 20, shotgun: 9, sniper: 60, rocket: 34 };
 const yawTo = (dx, dz) => Math.atan2(-dx, -dz);
 /* v5 bot tuning: difficulty setting (Easy / Normal / Hard) x a match ramp (bots start sloppier and sharpen as the storm closes) */
 const DIFF = { acc: [1.5, 1, 0.78], react: [1.45, 1, 0.8], dmg: [0.72, 1, 1.15], build: [0.45, 1, 1.35] };
@@ -19,7 +19,7 @@ function lootValue(a, l) {
   const it = l.item; if (l.taken) return 0; if (l.claim && l.claim !== a.id && G.time - l.claimT < 10) return 0; const nw = weaponsOf(a).length;
   if (it.kind === 'weapon') { if (nw === 0) return 90; if (nw < 3) return 50 + it.rarity * 8; const worst = Math.min(...weaponsOf(a).map(i => ws(a.inv[i]))); return (WS[it.w] || 5) * (1 + it.rarity * 0.12) > worst * 1.3 ? 35 : 0; }
   if (it.kind === 'ammo') { const W = Object.values(G.WEAPONS); const need = weaponsOf(a).some(i => G.WEAPONS[a.inv[i].w].ammo === it.t) && a.ammo[it.t] < G.AMMO[it.t].max * 0.6; return need ? 28 : 3; }
-  if (it.kind === 'gadget') { if (it.id !== 'tnt') return 0; let f2 = 0; for (let i = 1; i < 6; i++) if (!a.inv[i]) f2++; return f2 > 1 ? 20 : 0; }
+  if (it.kind === 'gadget') { if (it.id !== 'tnt' && it.id !== 'smoke') return 0; let f2 = 0; for (let i = 1; i < 6; i++) if (!a.inv[i]) f2++; return f2 > 1 ? 20 : 0; }
   let free = 0; for (let i = 1; i < 6; i++) if (!a.inv[i]) free++; return free > 1 ? 24 : 0;
 }
 AI.init = function (a, bus, pois) {
@@ -59,7 +59,7 @@ function pickTarget(a) {
 }
 function equipBest(a, dist) {
   let best = -1, bs = -99; for (const i of weaponsOf(a)) { const s = a.inv[i], W = G.WEAPONS[s.w]; if (s.mag <= 0 && a.ammo[W.ammo] <= 0) continue; let sc;
-    if (dist < 12) sc = { shotgun: 10, smg: 8, ar: 6, pistol: 5, dual: 7, rocket: 2, sniper: 1 }[s.w]; else if (dist < 40) sc = { ar: 10, smg: 8, pistol: 5, dual: 6, shotgun: 4, rocket: dist > 18 ? 6 : 2, sniper: 5 }[s.w]; else sc = { sniper: 10, ar: 9, smg: 4, pistol: 3, dual: 3, rocket: 5, shotgun: 1 }[s.w];
+    if (dist < 12) sc = { shotgun: 10, smg: 8, ar: 6, burst: 5, pistol: 5, dual: 7, rocket: 2, sniper: 1 }[s.w]; else if (dist < 40) sc = { ar: 10, burst: 9, smg: 8, pistol: 5, dual: 6, shotgun: 4, rocket: dist > 18 ? 6 : 2, sniper: 5 }[s.w]; else sc = { sniper: 10, ar: 9, burst: 9, smg: 4, pistol: 3, dual: 3, rocket: 5, shotgun: 1 }[s.w];
     sc *= 1 + s.rarity * 0.1; if (s.mag === 0) sc -= 2; if (sc > bs) { bs = sc; best = i; } }
   if (best >= 0 && best !== a.sel && !a.action) { a.sel = best; a.reloading = 0; G.updateHeld(a); }
   return best;
@@ -68,7 +68,7 @@ function senseEnemy(a) {
   const ai = a.ai; let best = null, bd = 1e9; const cur = a.inv[a.sel]; const range = cur && cur.type === 'weapon' && cur.w === 'sniper' ? 130 : 80;
   for (const t of G.actors) { if (t === a || !t.alive || t.state === 'bus') continue; const d = Math.hypot(t.x - a.x, t.z - a.z); if (d > range || d > bd) continue; if (Math.abs(t.y - a.y) > 60) continue;
     if (t.hidden && d > (G.time - (t.lastShotT || -99) < 4 ? 14 : 5.5)) continue; // hiding in a bush: only spotted up close
-    if (!G.World.los(a.x, a.y + 1.5, a.z, t.x, t.y + 1.3, t.z)) continue; bd = d; best = t; }
+    if (!G.World.los(a.x, a.y + 1.5, a.z, t.x, t.y + 1.3, t.z)) continue; if (G.smokes.length && d > 3 && G.smokeBlocks(a.x, a.y + 1.5, a.z, t.x, t.y + 1.3, t.z)) continue; bd = d; best = t; }
   if (best) { if (ai.enemy !== best) { ai.react = G.rand(0.6, 1.5) * (1.4 - ai.skill) * AI.tune().react; ai.enemy = best; ai.spotShots = 0; } ai.lastSeen = G.time; ai.los = true; ai.ex = best.x; ai.ez = best.z; }
   else { ai.los = false; if (ai.enemy && (!ai.enemy.alive || G.time - ai.lastSeen > 4)) ai.enemy = null; }
 }
@@ -146,7 +146,7 @@ function fight(a, dt, e) {
     return;
   }
   // low on health with heals and some distance: back off, break line of sight and heal instead of trading
-  if (a.hp < 35 && dist > 14 && healSlot(a, true) > 0) { ai.mode = 'retreat'; if (!ai.los && G.time - ai.lastSeen > 1.2) { const sl = healSlot(a, true); a.sel = sl; G.updateHeld(a); G.startHeal(a); return; } walkTo(a, a.x - dx, a.z - dz, dt, true); return; }
+  if (a.hp < 35 && dist > 14 && healSlot(a, true) > 0) { ai.mode = 'retreat'; if (ai.los && G.time > (ai.smokeT || 0)) { const si = a.inv.findIndex(s => s && s.type === 'gadget' && s.id === 'smoke'); ai.smokeT = G.time + 12; if (si > 0 && a.fireCD <= 0) { a.sel = si; G.updateHeld(a); G.useGadget(a, a.x + dx * 0.15, a.y, a.z + dz * 0.15); equipBest(a, dist); } } if (!ai.los && G.time - ai.lastSeen > 1.2) { const sl = healSlot(a, true); a.sel = sl; G.updateHeld(a); G.startHeal(a); return; } walkTo(a, a.x - dx, a.z - dz, dt, true); return; }
   const pref = PREF[w] || 25, eff = EFF[w] || 50;
   // movement: approach / retreat + strafe
   ai.strafeT -= dt; if (ai.strafeT <= 0) { ai.strafeT = G.rand(0.7, 1.8); ai.strafe = Math.random() < 0.5 ? -1 : 1; if (Math.random() < 0.06) inp.jump = true; }

@@ -141,7 +141,7 @@ function surfaceColor(x, z, h, slope, out) {
 function slopeAt(x, z) { const e = 2; return Math.hypot(heightAt(x + e, z) - heightAt(x - e, z), heightAt(x, z + e) - heightAt(x, z - e)) / (2 * e); }
 
 /* ---------------- loot helpers ---------------- */
-G.loot = []; G.chests = []; let lootId = 1;
+G.loot = []; G.chests = []; G.chestAnims = []; let lootId = 1;
 function wpick(list, wf) { let t = 0; for (const o of list) t += wf(o); let r = Math.random() * t; for (const o of list) { r -= wf(o); if (r <= 0) return o; } return list[0]; }
 G.randRarity = function (chest) { const w = chest ? G.CHEST_RARITY_W : G.RARITY.map(r => r.w); let t = 0; for (const v of w) t += v; let r = Math.random() * t; for (let i = 0; i < w.length; i++) { r -= w[i]; if (r <= 0) return i; } return 0; };
 G.makeWeaponItem = function (id, rar, chest) { const ids = Object.keys(G.WEAPONS); id = id || wpick(ids, k => G.WEAPONS[k].w); return { kind: 'weapon', w: id, rarity: rar === undefined ? G.randRarity(chest) : rar }; };
@@ -155,6 +155,7 @@ G.chestRarity = function (style) { return style === 'metal' ? 2 + _rr([45, 38, 1
 G.chestItems = function (c) {
   const kind = (c && c.kind) || 'chest', rar = c && c.rar !== undefined ? c.rar : 1; const metal = c && c.style === 'metal';
   const R = (d) => G.clamp(rar + d, 0, 4); const out = [];
+  if (kind === 'ammobox') { const ts = Object.keys(G.AMMO).filter(t => t !== 'rocket' || Math.random() < 0.25); for (let i = 0; i < 2 + (Math.random() < 0.5 ? 1 : 0); i++) out.push(G.makeAmmoItem(G.pick(ts))); if (Math.random() < 0.3) out.push(G.makeGadgetItem()); return out; }
   if (kind === 'llama' || kind === 'truck') {
     const n = kind === 'llama' ? 3 : 2; for (let i = 0; i < n; i++) { const w = G.makeWeaponItem(null, G.clamp(2 + Math.floor(Math.random() * 3), 2, 4), true); out.push(w, G.makeAmmoItem(G.WEAPONS[w.w].ammo)); }
     out.push(G.makeHealItem(kind === 'llama' ? 'chug' : G.pick(['shield', 'slurp', 'medkit'])), G.makeHealItem('shield'), G.makeGadgetItem('tnt'), G.makeGadgetItem(kind === 'llama' ? 'launchpad' : 'spike')); if (kind === 'llama') out.push(G.makeHealItem('slurp'));
@@ -288,9 +289,18 @@ W.addChest = function (x, y, z, yaw, bld, style, rar) {
   const c = { kind: 'chest', style, rar, x, y, z, yaw, opened: false, mesh: grp.userData.body, lid: grp.userData.lid, beam: grp.userData.beam, grp, bld };
   G.chests.push(c); return c;
 };
+W.addAmmoBox = function (x, y, z, yaw, bld) { // v5 olive ammo crates: ammo + the odd gadget
+  const grp = G.makeAmmoBox(); grp.position.set(x, y, z); grp.rotation.y = yaw; W.scene.add(grp);
+  const c = { kind: 'ammobox', style: 'ammo', rar: 0, x, y, z, yaw, opened: false, mesh: grp.userData.body, lid: grp.userData.lid, beam: null, grp, bld }; G.chests.push(c); return c;
+};
 W.openChest = function (c, by) {
-  if (c.opened || c.falling) return; if (by && G.Anim) G.Anim.trigger(by, 'chest_open'); c.opened = true; c.lid.rotation.x = -1.9; c.beam.visible = false; if (c.onOpen) c.onOpen(c);
-  for (const it of G.chestItems(c)) { const a = Math.random() * 6.28, r = G.rand(0.9, 1.9); G.addLoot(it, c.x + Math.cos(a) * r, c.y, c.z + Math.sin(a) * r, c.bld); }
+  if (c.opened || c.falling) return; if (by && G.Anim) G.Anim.trigger(by, 'chest_open'); c.opened = true; c.openT = 0; if (c.lid) G.chestAnims.push(c); if (c.beam) c.beam.visible = false; if (c.onOpen) c.onOpen(c);
+  if (!by || !by.isPlayer) G.Audio.at('chest', c.x, c.y, c.z, 0.8, c.rar || 0);
+  const col = G.RARITY[G.clamp(c.rar || 0, 0, 4)].hex; if (G.FX) { G.FX.burst(c.x, c.y + 0.8, c.z, col, Math.round(16 * (G.fxScale || 1)), 6, 0.14, 0.9, 6); G.FX.burst(c.x, c.y + 0.8, c.z, 0xfff1a8, Math.round(8 * (G.fxScale || 1)), 4, 0.1, 0.7, 4); }
+  // v5 loot fans out in a tidy arc toward whoever opened it (or the chest's front), popping up from the chest
+  const items = G.chestItems(c), n = items.length; const fa = by ? Math.atan2(by.z - c.z, by.x - c.x) : Math.PI / 2 - c.yaw;
+  items.forEach((it, i) => { const a = fa + (n > 1 ? (i / (n - 1) - 0.5) * 2.2 : 0), r = 1.35 + (i % 2) * 0.45; let x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r; const gy = W.groundY(x, z, c.y + 1.0, 0.8); const y = Math.abs(gy - c.y) < 1.2 ? gy : c.y; if (y !== gy) { x = c.x + Math.cos(a) * 0.9; z = c.z + Math.sin(a) * 0.9; }
+    const l = G.addLoot(it, x, y, z, c.bld); l.sx = c.x; l.sz = c.z; l.sy = c.y + 0.6; l.pop = G.time + i * 0.05; });
 };
 
 W.destroyBox = function (b) {

@@ -39,8 +39,10 @@ UI.init = function () {
   // hooks
   const H = G.hooks;
   H.msg = t => UI.toast(t, 1600, true);
+  H.buff = (a, name, dur) => { if (a.isPlayer) UI.toast(name.toUpperCase() + ' for ' + dur + 's', 1600, true); };
   H.pickup = it => UI.toast('Picked up ' + G.itemName(it), 1400, true);
-  H.harvest = (m, n) => { const el = $('matsBox').querySelector('[data-m=' + m + ']'); if (el) { el.style.transform = 'skew(-8deg) scale(1.15)'; setTimeout(() => el.style.transform = 'skew(-8deg)', 120); } };
+  H.harvest = (m, n, crit) => { if (n > 0) { const f = document.createElement('div'); f.className = 'hvf' + (crit ? ' crit' : ''); f.textContent = '+' + n + ' ' + m.toUpperCase() + (crit ? ' WEAK POINT!' : ''); f.style.left = (52 + Math.random() * 4) + '%'; $('hud').appendChild(f); setTimeout(() => f.remove(), 900); }
+    const el = $('matsBox').querySelector('[data-m=' + m + ']'); if (el) { el.style.transform = 'skew(-8deg) scale(1.15)'; setTimeout(() => el.style.transform = 'skew(-8deg)', 120); } };
   H.hitmarker = (head, kill, dmg, broke) => { const h = $('hitmark'); h.className = ''; void h.offsetWidth; h.className = 'on' + (kill ? ' kill' : head ? ' head' : '') + (broke ? ' shield' : ''); clearTimeout(UI._hmT); UI._hmT = setTimeout(() => h.className = '', kill ? 260 : 120); };
   /* damage numbers: white = health, blue = shield, yellow = headshot; numbers that land within a moment on the same target stack */
   H.dmgnum = (t, dmg, head, shield) => { if (!G.cam) return; const v = new THREE.Vector3(t.x, t.y + 2.0, t.z).project(G.cam); if (v.z > 1) return;
@@ -117,6 +119,7 @@ UI.update = function (dt) {
   { const W_ = it && it.type === 'weapon' && !p.buildMode ? G.WEAPONS[it.w] : null, low = W_ && it.mag <= Math.max(1, Math.floor(W_.mag * 0.25)); $('ammoMain').classList.toggle('low', !!low);
     const hint = !W_ || p !== G.player || p.reloading > 0 ? '' : it.mag === 0 && p.ammo[W_.ammo] > 0 ? (G.touchOn ? 'RELOAD' : 'RELOAD  [R]') : it.mag === 0 ? 'NO AMMO' : ''; setHTML($('reloadHint'), 'rh', hint); }
   // low health: pulsing red vignette + heartbeat
+  { const bf = $('buffs'), lg = p.lowGravT > G.time ? Math.ceil(p.lowGravT - G.time) : 0; const txt = lg ? 'LOW GRAVITY ' + lg + 's' : ''; if (bf.textContent !== txt) { bf.textContent = txt; bf.style.display = txt ? 'block' : 'none'; } }
   { const low = p === G.player && p.alive && p.hp < 30 && p.state === 'ground'; $('lowHp').classList.toggle('on', low); if (low) { UI._hb = (UI._hb || 0) - dt; if (UI._hb <= 0) { UI._hb = 0.55 + p.hp / 40; G.Audio.play('heartbeat', 0.8); } } }
   $('scope').classList.toggle('on', !!G.scoped); $('hideTag').style.display = p.hidden ? 'block' : 'none'; $('campTag').style.display = p.camp ? 'block' : 'none';
   $('cross').style.display = G.scoped || (G.view && G.view !== G.player) || p.state === 'bus' ? 'none' : 'block';
@@ -135,7 +138,7 @@ UI.drawMini = function () {
     if (St.stage !== 'done') { c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.arc(wx(St.nx), wz(St.nz), St.nr * k, 0, 6.2832); c.stroke(); }
   }
   const B = G.bus; if (B && B.active) { c.strokeStyle = 'rgba(255,230,80,.8)'; c.setLineDash([6, 6]); c.lineWidth = 2; c.beginPath(); c.moveTo(wx(B.sx), wz(B.sz)); c.lineTo(wx(B.ex), wz(B.ez)); c.stroke(); c.setLineDash([]); c.fillStyle = '#ffd83a'; c.beginPath(); c.arc(wx(B.x), wz(B.z), 6, 0, 6.3); c.fill(); c.strokeStyle = '#000'; c.lineWidth = 1; c.stroke(); }
-  for (const ch of G.chests) { if (ch.opened) continue; const dx = ch.x - p.x, dz = ch.z - p.z; const big = ch.kind === 'llama' || ch.kind === 'truck'; if (Math.abs(dx) < span / 2 - 4 && Math.abs(dz) < span / 2 - 4 && (big || dx * dx + dz * dz < 140 * 140)) { if (ch.kind === 'llama') { c.fillStyle = '#ff5fb0'; c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.beginPath(); c.arc(wx(ch.x), wz(ch.z), 6, 0, 6.3); c.fill(); c.stroke(); } else if (ch.kind === 'truck') { c.fillStyle = '#c08aff'; c.fillRect(wx(ch.x) - 4, wz(ch.z) - 4, 8, 8); } else { c.fillStyle = ch.style === 'metal' ? '#4de3ff' : '#ffd23a'; c.fillRect(wx(ch.x) - 2, wz(ch.z) - 2, 4, 4); } } }
+  for (const ch of G.chests) { if (ch.opened || ch.kind === 'ammobox') continue; const dx = ch.x - p.x, dz = ch.z - p.z; const big = ch.kind === 'llama' || ch.kind === 'truck'; if (Math.abs(dx) < span / 2 - 4 && Math.abs(dz) < span / 2 - 4 && (big || dx * dx + dz * dz < 140 * 140)) { if (ch.kind === 'llama') { c.fillStyle = '#ff5fb0'; c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.beginPath(); c.arc(wx(ch.x), wz(ch.z), 6, 0, 6.3); c.fill(); c.stroke(); } else if (ch.kind === 'truck') { c.fillStyle = '#c08aff'; c.fillRect(wx(ch.x) - 4, wz(ch.z) - 4, 8, 8); } else { c.fillStyle = ch.style === 'metal' ? '#4de3ff' : '#ffd23a'; c.fillRect(wx(ch.x) - 2, wz(ch.z) - 2, 4, 4); } } }
   if (G.Extras) { for (const q of G.Extras.camps) { const dx = q.x - p.x, dz = q.z - p.z; if (Math.abs(dx) < span / 2 - 4 && Math.abs(dz) < span / 2 - 4) { c.fillStyle = '#ff8a2a'; c.beginPath(); c.arc(wx(q.x), wz(q.z), 3, 0, 6.3); c.fill(); } } for (const q of G.Extras.rifts) { const dx = q.x - p.x, dz = q.z - p.z; if (Math.abs(dx) < span / 2 - 5 && Math.abs(dz) < span / 2 - 5) { c.fillStyle = '#b8a8ff'; c.beginPath(); c.moveTo(wx(q.x), wz(q.z) - 5); c.lineTo(wx(q.x) + 4, wz(q.z)); c.lineTo(wx(q.x), wz(q.z) + 5); c.lineTo(wx(q.x) - 4, wz(q.z)); c.fill(); } } }
   if (G.waypoint) { let x = wx(G.waypoint.x), z = wz(G.waypoint.z); x = G.clamp(x, 8, S - 8); z = G.clamp(z, 8, S - 8); c.fillStyle = '#4de3ff'; c.beginPath(); c.moveTo(x, z + 8); c.lineTo(x - 6, z - 6); c.lineTo(x + 6, z - 6); c.fill(); }
   // player

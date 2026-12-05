@@ -160,7 +160,7 @@ const AX = new T.Vector3(1, 0, 0), QP = new T.Quaternion();
 const addX = (node, ang) => { node.quaternion.premultiply(QP.setFromAxisAngle(AX, ang)); };
 
 /* ---------------------------------------------------------------- game state -> clips */
-const WK = { pistol: 'pistol', dual: 'pistol', smg: 'rifle', ar: 'rifle', shotgun: 'shotgun', sniper: 'sniper', rocket: 'rocket' };
+const WK = { pistol: 'pistol', dual: 'pistol', smg: 'rifle', ar: 'rifle', burst: 'rifle', shotgun: 'shotgun', sniper: 'sniper', rocket: 'rocket' };
 /* metres travelled per locomotion cycle = the planted foot's back-sweep (blender/anims.py stride()); playback rate = speed / stride keeps feet planted */
 const CYC = Object.assign({ walk: 2.4, run: 3.4, sprint: 4.4, back: 2.4, strafe_R: 2.2, strafe_L: 2.2 }, META.stride || {});
 const PRIO = { hit: 3, throw: 2, shoot_pistol: 2, shoot_rifle: 2, shoot_shotgun: 2, shoot_sniper: 2, shoot_rocket: 2, chest_open: 1, equip: 1, build_place: 1, build_place_L: 1 };
