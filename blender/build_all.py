@@ -13,7 +13,6 @@ if want('glider'): spec_models.build_glider(out)
 if want('bus'): spec_models.build_bus(out)
 if want('chests'): props.chest(out, 'wood'); props.chest(out, 'metal')
 if want('heals'): props.heals(out)
-if want('llama'): props.llama(out)
 if want('rigged'):
     import rig_anim; rig_anim.build_rigged_files(out)
 if want('anims'):

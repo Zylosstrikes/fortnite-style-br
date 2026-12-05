@@ -68,7 +68,7 @@ G.makeBombMesh = function () { return G.gadgetModel('tnt'); };
 G.useGadget = function (a, tx, ty, tz) {
   const it = a.inv[a.sel]; if (!it || it.type !== 'gadget' || a.fireCD > 0 || a.state !== 'ground' || a.vehicle || a.action) return false; const gd = G.GADGETS[it.id];
   const fx = -Math.sin(a.yaw), fz = -Math.cos(a.yaw);
-  if (it.id === 'tnt' || it.id === 'smoke') {
+  if (it.id === 'tnt' || it.id === 'smoke') { G.hook('gadget', a, it.id);
     const ox = a.x + fx * 0.6, oy = a.y + 1.55, oz = a.z + fz * 0.6; let dx = tx - ox, dy = ty - oy, dz = tz - oz; const dl = Math.hypot(dx, dy, dz) || 1; dx /= dl; dy /= dl; dz /= dl; const sp = G.clamp(dl * 0.9 + 6, 10, 21);
     const mesh = it.id === 'smoke' ? G.gadgetModel('smoke') : G.makeBombMesh(); mesh.scale.setScalar(2.2); G.scene.add(mesh); G.bombs.push({ kind: it.id, x: ox, y: oy, z: oz, vx: dx * sp + a.vx * 0.4, vy: dy * sp + 4.5, vz: dz * sp + a.vz * 0.4, t: 0, fuse: gd.fuse, owner: a, mesh, rest: false });
     a.fireCD = 0.7; G.Audio.at('jump', a.x, a.y, a.z, 0.5); a.lastShotT = G.time; if (G.Anim) G.Anim.trigger(a, 'throw');
@@ -100,7 +100,7 @@ function updateBombs(dt) {
 G.launch = function (a, vy, fwd, kind) {
   if (a.state !== 'ground' && a.state !== 'glide') return; a.state = 'ground'; a.vy = vy; a.onGround = false; a.y += 0.2; a.autoGlide = true; a.launchedAt = G.time; a.glideOpen = false; a.rig.glider.visible = false;
   if (fwd) { a.vx += -Math.sin(a.yaw) * fwd; a.vz += -Math.cos(a.yaw) * fwd; } G.Audio.at('jump', a.x, a.y, a.z, 1.0);
-  G.FX.burst(a.x, a.y + 0.2, a.z, kind === 'rift' ? 0xb8a8ff : 0xffd23a, 16, 8, 0.28, 0.7, 2);
+  G.FX.burst(a.x, a.y + 0.2, a.z, kind === 'rift' ? 0xb8a8ff : 0xffd23a, 16, 8, 0.28, 0.7, 2); G.hook('launched', a, kind);
 };
 function updateTraps(dt) {
   for (let i = G.traps.length - 1; i >= 0; i--) {
@@ -108,7 +108,7 @@ function updateTraps(dt) {
     if (t.mesh.userData.glow) t.mesh.userData.glow.material.opacity = 0.14 + 0.1 * Math.sin(G.time * 5);
     for (const a of G.actors) {
       if (!a.alive || a.state !== 'ground' || a.vehicle) continue; if (Math.abs(a.x - t.x) > 1.2 || Math.abs(a.z - t.z) > 1.2 || Math.abs(a.y - t.y) > 1.1) continue;
-      if (t.id === 'launchpad') { if (G.time < (a.padCD || 0)) continue; a.padCD = G.time + 1.0; G.launch(a, 27, 9); G.Audio.at('glide', t.x, t.y, t.z, 0.6); if (a.isPlayer) G.hook('msg', 'LAUNCH PAD!'); t.mesh.scale.y = 0.5; setTimeout(() => { t.mesh.scale.y = 1; }, 150); }
+      if (t.id === 'launchpad') { if (G.time < (a.padCD || 0)) continue; a.padCD = G.time + 1.0; G.launch(a, 27, 9); G.Audio.at('boing', t.x, t.y, t.z, 1); if (a.isPlayer) G.hook('msg', 'BOUNCE PAD!'); t.mesh.scale.y = 0.5; setTimeout(() => { t.mesh.scale.y = 1; }, 150); }
       else if (a !== t.owner || G.time - t.t0 > 3) { G.damageActor(a, G.GADGETS.spike.dmg, t.owner, false, 'Spike Trap'); G.FX.burst(t.x, t.y + 0.5, t.z, 0xff4d4d, 10, 6, 0.2, 0.6, 8); G.Audio.at('hurt', t.x, t.y, t.z, 0.8); G.scene.remove(t.mesh); G.traps.splice(i, 1); break; }
     }
   }
@@ -147,7 +147,7 @@ function updateRifts(dt) {
   for (const r of E.rifts) {
     const u = r.grp.userData; const d = v ? Math.hypot(r.x - v.x, r.z - v.z) : 999;
     if (d < 260) { u.sh.rotation.y = t * 0.8; u.sh.rotation.x = Math.sin(t * 1.3) * 0.25; r.grp.position.y = r.y + 2.3 + Math.sin(t * 1.7 + r.x) * 0.25; const s = 6 + Math.sin(t * 4) * 0.8; u.spr.scale.set(s, s, 1); u.ring.rotation.z = t; }
-    for (const a of G.actors) { if (!a.alive || a.state !== 'ground' || a.vehicle) continue; if (Math.abs(a.x - r.x) > 2.2 || Math.abs(a.z - r.z) > 2.2) continue; if (Math.hypot(a.x - r.x, a.z - r.z) > 2.2 || Math.abs(a.y - r.y) > 4 || G.time < (a.riftCD || 0)) continue; a.riftCD = G.time + 8; G.launch(a, 40, 6, 'rift'); if (a.isPlayer) G.hook('msg', 'RIFT! Gliding up…'); }
+    for (const a of G.actors) { if (!a.alive || a.state !== 'ground' || a.vehicle) continue; if (Math.abs(a.x - r.x) > 2.2 || Math.abs(a.z - r.z) > 2.2) continue; if (Math.hypot(a.x - r.x, a.z - r.z) > 2.2 || Math.abs(a.y - r.y) > 4 || G.time < (a.riftCD || 0)) continue; a.riftCD = G.time + 8; G.launch(a, 40, 6, 'rift'); if (a.isPlayer) G.hook('msg', 'SKY CRYSTAL! Gliding up…'); }
   }
 }
 function updateCrown(dt) {
@@ -164,21 +164,21 @@ function updateLlama(dt) {
     for (let i = 0; i < 40; i++) {
       const a = Math.random() * 6.28, d = Math.sqrt(Math.random()) * Math.max(10, rr * 0.7); const x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d; const h = W().heightAt(x, z); if (h < 2.5 || h > 35 || W().slopeAt(x, z) > 0.4 || Math.hypot(x, z) > 400) continue;
       if (E.rects.some(q => x > q.x0 - 4 && x < q.x1 + 4 && z > q.z0 - 4 && z < q.z1 + 4)) continue;
-      const g = G.makeLlama(); g.position.set(x, 230, z); g.rotation.y = Math.random() * 6.28; G.scene.add(g); const dummy = new T.Object3D();
+      const g = (G.makePinata || G.makeLlama)(); g.position.set(x, 230, z); g.rotation.y = Math.random() * 6.28; G.scene.add(g); const dummy = new T.Object3D();
       const c = { kind: 'llama', style: 'llama', rar: 4, x, y: h, z, yaw: 0, opened: false, falling: true, fallY: 230, mesh: dummy, lid: dummy, beam: g.userData.beam, grp: g, bld: null, born: G.time };
-      c.onOpen = () => { c.gone = true; g.visible = false; for (let k = 0; k < 4; k++) G.FX.burst(c.x, c.y + 1.6, c.z, [0xff5fb0, 0xffe03a, 0x3fd0ff, 0x7dff5a][k], 18, 14, 0.3, 1.2, 8); G.Audio.at('explosion', c.x, c.y, c.z, 0.35); };
-      G.chests.push(c); E.llamaN++; G.UI.toast('SUPPLY LLAMA INCOMING', 2600); if (G.player.alive) G.hook('msg', 'Supply llama dropping — see the pink marker on the map'); break;
+      c.onOpen = () => { c.gone = true; g.visible = false; for (let k = 0; k < 4; k++) G.FX.burst(c.x, c.y + 1.6, c.z, [0xff5fb0, 0xffe03a, 0x3fd0ff, 0x7dff5a][k], 18, 14, 0.3, 1.2, 8); G.Audio.at('pinata', c.x, c.y, c.z, 1); };
+      G.chests.push(c); E.llamaN++; G.UI.toast('SUPPLY PIÑATA INCOMING', 2600); if (G.player.alive) G.hook('msg', 'Supply piñata dropping — see the pink marker on the map'); break;
     }
   }
   for (const c of G.chests) { if (c.kind !== 'llama') continue; const u = c.grp.userData;
-    if (c.falling) { c.fallY -= 22 * dt; c.grp.position.y = Math.max(c.y, c.fallY); u.body.rotation.z = Math.sin(G.time * 1.5) * 0.08; u.balloon.visible = true; if (c.fallY <= c.y) { c.falling = false; u.balloon.visible = false; c.grp.position.y = c.y; G.FX.burst(c.x, c.y + 0.3, c.z, 0xd9c58e, 22, 10, 0.5, 1.0, 6); G.Audio.at('crash', c.x, c.y, c.z, 1.0); } }
+    if (c.falling) { c.fallY -= 22 * dt; c.grp.position.y = Math.max(c.y, c.fallY); u.body.rotation.z = Math.sin(G.time * 1.5) * 0.08; u.body.rotation.y += dt * 0.8; u.balloon.visible = true; if (c.fallY <= c.y) { c.falling = false; u.balloon.visible = false; c.grp.position.y = c.y; G.FX.burst(c.x, c.y + 0.3, c.z, 0xd9c58e, 22, 10, 0.5, 1.0, 6); G.Audio.at('crash', c.x, c.y, c.z, 1.0); } }
     else if (!c.opened) { u.body.rotation.z = Math.sin(G.time * 2.5) * 0.04; u.body.position.y = Math.abs(Math.sin(G.time * 2.5)) * 0.04; } }
 }
 
 /* ================= XP ================= */
 G.awardXp = function (pl, win) {
   const st = pl.stats; const place = win ? 1 : st.placement; const before = G.loadXp();
-  const parts = [['Placement', Math.max(0, 36 - place) * 3], ['Eliminations', pl.kills * 25], ['Survival', Math.min(120, Math.floor((st.timeAlive || (G.time - st.born)) / 5))], ['Damage', Math.min(80, Math.round(st.dealt / 12))]]; if (win) parts.push(['Victory Royale', 150]); if (st.assists) parts.push(['Assists', st.assists * 10]); { const meta = G.Meta ? G.Meta.finish(pl, win) : null; if (meta && meta.qxp) parts.push(['Quests', meta.qxp]); }
+  const parts = [['Placement', Math.max(0, 36 - place) * 3], ['Eliminations', pl.kills * 25], ['Survival', Math.min(120, Math.floor((st.timeAlive || (G.time - st.born)) / 5))], ['Damage', Math.min(80, Math.round(st.dealt / 12))]]; if (win) parts.push(['Storm Champion', 150]); if (st.assists) parts.push(['Assists', st.assists * 10]); { const meta = G.Meta ? G.Meta.finish(pl, win) : null; if (meta && meta.qxp) parts.push(['Quests', meta.qxp]); }
   const gain = parts.reduce((s, p) => s + p[1], 0); const after = before + gain; G.saveXp(after); const lb = G.levelFromXp(before), la = G.levelFromXp(after);
   return { gain, parts, before, after, lb, la, levelUp: la.level > lb.level };
 };

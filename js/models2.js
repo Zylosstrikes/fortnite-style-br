@@ -57,18 +57,17 @@ G.makeBush = function (variant) {
   const m = new T.Mesh(bushGeos[(variant || 0) % 3], mat); m.castShadow = true; m.receiveShadow = false; return m;
 };
 
-/* ---------- Victory Crown (original: spiked gold ring + stylised llama-head crest) ---------- */
+/* ---------- Champion Crown (original: spiked gold ring + storm-star gem crest) ---------- */
 const goldMat = () => new T.MeshPhongMaterial({ color: 0xffc83a, emissive: 0x5a3c00, shininess: 90, specular: 0xfff2b0 });
 G.makeCrown = function () {
   const g = new T.Group(); const gm = goldMat();
   const ring = new T.Mesh(new T.CylinderGeometry(0.5, 0.46, 0.14, 24, 1, true), gm); ring.material.side = T.DoubleSide; g.add(ring);
   const rim = new T.Mesh(new T.TorusGeometry(0.48, 0.03, 6, 24), gm); rim.rotation.x = Math.PI / 2; rim.position.y = -0.07; g.add(rim); const rim2 = rim.clone(); rim2.position.y = 0.07; g.add(rim2);
   for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; const h = i % 3 === 0 ? 0.42 : 0.3; const sp = new T.Mesh(new T.ConeGeometry(0.075, h, 5), gm); sp.position.set(Math.cos(a) * 0.5, 0.07 + h / 2, Math.sin(a) * 0.5); sp.rotation.z = -Math.cos(a) * 0.18; sp.rotation.x = Math.sin(a) * 0.18; g.add(sp); }
-  // llama head crest at the front (-z)
-  const head = new T.Group(); head.position.set(0, 0.07, -0.42); g.add(head); const B = (w, h, d, x, y, z, m) => { const q = new T.Mesh(new T.BoxGeometry(w, h, d), m || gm); q.position.set(x, y, z); head.add(q); return q; };
-  const neck = B(0.12, 0.34, 0.12, 0, 0.17, 0.0); neck.rotation.x = 0.25; B(0.15, 0.13, 0.2, 0, 0.38, -0.08); B(0.09, 0.085, 0.1, 0, 0.35, -0.2); B(0.11, 0.04, 0.05, 0, 0.4, -0.26, new T.MeshPhongMaterial({ color: 0xffe27a, shininess: 80 }));
-  for (const s of [-1, 1]) { const e = new T.Mesh(new T.ConeGeometry(0.035, 0.16, 4), gm); e.position.set(s * 0.055, 0.5, -0.04); e.rotation.z = -s * 0.15; head.add(e); B(0.02, 0.025, 0.02, s * 0.078, 0.41, -0.15, new T.MeshBasicMaterial({ color: 0x3a2400 })); }
-  B(0.1, 0.1, 0.1, 0, 0.1, 0.08);
+  // v5: storm-star crest at the front (-z): a faceted purple gem inside a gold star
+  { const sh = new T.Shape(); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + Math.PI / 2, r = i % 2 ? 0.07 : 0.17; const x = Math.cos(a) * r, y = Math.sin(a) * r; if (i) sh.lineTo(x, y); else sh.moveTo(x, y); } sh.closePath();
+    const st = new T.Mesh(new T.ExtrudeGeometry(sh, { depth: 0.04, bevelEnabled: false }), gm); st.position.set(0, 0.32, -0.5); g.add(st);
+    const gem = new T.Mesh(new T.OctahedronGeometry(0.075, 0), new T.MeshPhongMaterial({ color: 0xb45cff, emissive: 0x3a0a6a, shininess: 120, flatShading: true })); gem.position.set(0, 0.32, -0.53); g.add(gem); }
   g.traverse(o => { if (o.isMesh) o.castShadow = false; }); return g;
 };
 

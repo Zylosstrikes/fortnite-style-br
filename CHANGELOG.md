@@ -1,6 +1,6 @@
 # Stormfall Royale - Update 5 changelog
 
-326 changes in this update, grouped by area. Every line is a real change in the game code or assets.
+369 changes in this update, grouped by area. Every line is a real change in the game code or assets.
 
 ## Bugs & stability
 
@@ -185,184 +185,230 @@
 164. 34 olive ammo boxes are placed around the island with ammo and sometimes a gadget.
 165. Ammo boxes have their own original crate model with a hinged lid.
 166. New: drop the item you are holding with K (the pickaxe can't be dropped).
+167. Quick heal: press J to use the best heal for your situation (shield items when health is full).
+168. Drag one hotbar slot onto another to swap them.
 
 ## Map & world
 
-167. Each match now picks a time of day: Midday, Morning, Golden Hour or Overcast, each with its own sky, sun, light and fog colors.
-168. The sun disc, sun direction and shadows follow the chosen time of day instead of being fixed.
-169. Overcast matches hide the sun disc and bring the fog in closer.
-170. Water highlights follow the time-of-day sun direction.
-171. Lightning bolts strike along the storm wall near you, with thunder that arrives later the farther away it struck.
-172. Close lightning (or being inside the storm) briefly flashes the scene.
-173. Purple rain streaks fall around you while you are inside the storm.
-174. Small flocks of birds circle over the island.
-175. Grass tufts now grow around you on grassy ground (kept off roads and town plazas, off in low quality).
-176. Patches of wildflowers appear in grassy areas around you.
-177. 25 street lamps line the roads between locations, and their lamps glow at Golden Hour and in Overcast matches.
-178. Wooden signposts with the location name stand at the edge of every named location.
-179. An "ENTERING <location>" banner slides in when you walk or glide into a named location.
-180. Sprinting on sand or snow kicks up little dust or snow puffs (for bots too).
-181. Hitting a tree with the pickaxe shakes loose falling leaves.
-182. New ping: press L or middle mouse (PING button on touch) to mark a spot, or the loot or chest you are looking at.
-183. Pings show as a pulsing marker in the world with the item name and live distance, and vanish after 20 seconds (max 3).
-184. Pings appear on the minimap as cyan diamonds.
-185. New compass strip at the top of the screen with headings and degree ticks.
-186. The compass shows markers for your pings, your map marker and the next safe zone when you are outside it.
-187. A "SAFE ZONE ###m" readout shows how far you are from the next safe zone.
-188. The minimap now shows a view cone for the direction you are facing.
-189. The minimap zooms out while you ride the bus, skydive or drive, and back in on foot.
-190. The full map now has a legend (you, places, vehicles, campfires, supply drops, trucks, pings, waypoint, bus route).
+169. Each match now picks a time of day: Midday, Morning, Golden Hour or Overcast, each with its own sky, sun, light and fog colors.
+170. The sun disc, sun direction and shadows follow the chosen time of day instead of being fixed.
+171. Overcast matches hide the sun disc and bring the fog in closer.
+172. Water highlights follow the time-of-day sun direction.
+173. Lightning bolts strike along the storm wall near you, with thunder that arrives later the farther away it struck.
+174. Close lightning (or being inside the storm) briefly flashes the scene.
+175. Purple rain streaks fall around you while you are inside the storm.
+176. Small flocks of birds circle over the island.
+177. Grass tufts now grow around you on grassy ground (kept off roads and town plazas, off in low quality).
+178. Patches of wildflowers appear in grassy areas around you.
+179. 25 street lamps line the roads between locations, and their lamps glow at Golden Hour and in Overcast matches.
+180. Wooden signposts with the location name stand at the edge of every named location.
+181. An "ENTERING <location>" banner slides in when you walk or glide into a named location.
+182. Sprinting on sand or snow kicks up little dust or snow puffs (for bots too).
+183. Hitting a tree with the pickaxe shakes loose falling leaves.
+184. New ping: press L or middle mouse (PING button on touch) to mark a spot, or the loot or chest you are looking at.
+185. Pings show as a pulsing marker in the world with the item name and live distance, and vanish after 20 seconds (max 3).
+186. Pings appear on the minimap as cyan diamonds.
+187. New compass strip at the top of the screen with headings and degree ticks.
+188. The compass shows markers for your pings, your map marker and the next safe zone when you are outside it.
+189. A "SAFE ZONE ###m" readout shows how far you are from the next safe zone.
+190. The minimap now shows a view cone for the direction you are facing.
+191. The minimap zooms out while you ride the bus, skydive or drive, and back in on foot.
+192. The full map now has a legend (you, places, vehicles, campfires, supply drops, trucks, pings, waypoint, bus route).
+193. The full map has a lettered grid (A-J, 1-10).
+194. The full map shows which grid square you are in and how far your waypoint is.
+195. The map legend also lists sky crystals.
+196. The full map now fits short screens (smaller map, legend hidden on very short screens).
 
 ## Models & animation
 
-191. Eliminated characters shrink into a burst of sparks after about 2.5 s instead of vanishing at 8 s
-192. New back item: Trail Satchel (canvas pack with a bedroll; its flap bounces when you run).
-193. New back item: Twin Rocket Pack (decorative; its flames flare while skydiving and sprinting).
-194. New back item: Paper Wings (fold back on the ground, spread and flap while gliding).
-195. New back item: Dome Shell (a patterned shell that sways as you run).
-196. New back item: Pocket Banner (a little flag that ripples faster when you move or fall).
-197. Picking a back item hides the outfit's built-in backpack so they don't overlap.
-198. Characters bank into turns while sprinting.
-199. Characters flinch away from the side they were hit from.
-200. Idle characters breathe (slight chest and head motion).
-201. Bots turn their head toward the enemy they are tracking.
-202. Badly hurt characters (under 25 health) hunch forward.
-203. Knees give a little on hard landings.
-204. Hard landings kick up a puff of dust.
-205. Guns eject shell casings (red shotgun shells, brass for the rest).
-206. A wisp of smoke drifts from the muzzle after shots.
-207. The glider pops open with a springy overshoot.
-208. Skydivers wobble in the wind.
-209. Vehicles roll into turns.
-210. Vehicle front wheels steer.
-211. Fast vehicles kick up dust coloured by the ground (sand, snow or dirt).
-212. Healing shows rising sparkles (green for health, blue for shields).
-213. Reloading drops the empty magazine.
-214. Pickaxe swings leave a short white streak.
-215. Switched-to items pop into the hand.
-216. The bus bobs, sways and leaves a puffy trail.
+197. Eliminated characters shrink into a burst of sparks after about 2.5 s instead of vanishing at 8 s
+198. New back item: Trail Satchel (canvas pack with a bedroll; its flap bounces when you run).
+199. New back item: Twin Rocket Pack (decorative; its flames flare while skydiving and sprinting).
+200. New back item: Paper Wings (fold back on the ground, spread and flap while gliding).
+201. New back item: Dome Shell (a patterned shell that sways as you run).
+202. New back item: Pocket Banner (a little flag that ripples faster when you move or fall).
+203. Picking a back item hides the outfit's built-in backpack so they don't overlap.
+204. Characters bank into turns while sprinting.
+205. Characters flinch away from the side they were hit from.
+206. Idle characters breathe (slight chest and head motion).
+207. Bots turn their head toward the enemy they are tracking.
+208. Badly hurt characters (under 25 health) hunch forward.
+209. Knees give a little on hard landings.
+210. Hard landings kick up a puff of dust.
+211. Guns eject shell casings (red shotgun shells, brass for the rest).
+212. A wisp of smoke drifts from the muzzle after shots.
+213. The glider pops open with a springy overshoot.
+214. Skydivers wobble in the wind.
+215. Vehicles roll into turns.
+216. Vehicle front wheels steer.
+217. Fast vehicles kick up dust coloured by the ground (sand, snow or dirt).
+218. Healing shows rising sparkles (green for health, blue for shields).
+219. Reloading drops the empty magazine.
+220. Pickaxe swings leave a short white streak.
+221. Switched-to items pop into the hand.
+222. The bus bobs, sways and leaves a puffy trail.
 
 ## Lobby & menus
 
-217. New PATCH NOTES button in the lobby (or press P) showing this numbered changelog
-218. Patch notes have a search box to filter changes by word or area
-219. Settings are now split into tabs: Controls, Graphics, Audio, HUD, Game and Accessibility, shared by the lobby and pause menus.
-220. New graphics preset setting: Auto (adapts to your device), Low (for phones and older laptops), Medium or High.
-221. New field-of-view slider (60° to 95°); sprinting and sliding widen it relative to your choice.
-222. New camera shake slider (0% turns off explosion and impact shake).
-223. New FPS counter option that also shows the current quality level.
-224. New volume sliders for master, lobby music and sound effects.
-225. New aim-down-sights sensitivity slider (also scales scoped sensitivity).
-226. New time-of-day choice: random each match or always Midday, Morning, Golden Hour or Overcast.
-227. "Reset to defaults" button in settings.
-228. Typing in settings dropdowns no longer triggers game hotkeys.
-229. Quests are now real: 3 daily and 3 weekly quests picked from a pool of 20, with live progress bars and XP rewards.
-230. Daily quests refresh each day and weekly quests each week, and the panel shows when they reset.
-231. Completing a quest during a match pops a "QUEST COMPLETE +XP" message right away.
-232. Quest XP is added to your end-of-match XP as its own line.
-233. Assists now earn 10 XP each at the end of a match.
-234. Career tab now shows 23 real stats saved on this device: matches, wins, win rate, top 10s, eliminations, K/D, assists, damage, accuracy, headshots, chests, materials, builds, distance, time survived and more.
-235. Career tracks personal bests (most eliminations, most damage, best placement, longest elimination) and your favourite weapon.
-236. Career stats can be reset from the Career tab.
-237. The match summary adds headshots, assists, chests opened and longest elimination.
-238. The match summary shows "NEW PERSONAL BEST" badges when you beat a career record.
-239. The match summary lists your quests with how much progress this match added.
-240. The end screen scrolls on short screens instead of cutting off.
-241. Your pings show on the full island map with their labels.
-242. New option: touch auto-fire, which shoots while the crosshair is on an enemy.
-243. New option: touch button size (Small, Normal, Large, Extra large).
-244. New option: crosshair colour (white, green, yellow, cyan, magenta).
-245. New option: crosshair size.
-246. New option: aim as a toggle (click right mouse once to aim, again to stop).
-247. New option: auto-sprint when moving forward (Shift walks instead).
-248. Pause menu shows players alive, your elims and match time.
-249. Controls screen updated with drop, ping, emote wheel, patch notes, half-wall and floor-hatch edits.
-250. New graphics option: frame-rate limit (Unlimited, 60 or 30 FPS).
-251. New graphics option: render resolution slider (50-100%).
-252. New option: show draw calls and triangles next to the FPS counter.
-253. New BACK tab in the locker to pick a back item (or none, or the outfit's own pack); the preview turns around to show it.
+223. New PATCH NOTES button in the lobby (or press P) showing this numbered changelog
+224. Patch notes have a search box to filter changes by word or area
+225. Settings are now split into tabs: Controls, Graphics, Audio, HUD, Game and Accessibility, shared by the lobby and pause menus.
+226. New graphics preset setting: Auto (adapts to your device), Low (for phones and older laptops), Medium or High.
+227. New field-of-view slider (60° to 95°); sprinting and sliding widen it relative to your choice.
+228. New camera shake slider (0% turns off explosion and impact shake).
+229. New FPS counter option that also shows the current quality level.
+230. New volume sliders for master, lobby music and sound effects.
+231. New aim-down-sights sensitivity slider (also scales scoped sensitivity).
+232. New time-of-day choice: random each match or always Midday, Morning, Golden Hour or Overcast.
+233. "Reset to defaults" button in settings.
+234. Typing in settings dropdowns no longer triggers game hotkeys.
+235. Quests are now real: 3 daily and 3 weekly quests picked from a pool of 20, with live progress bars and XP rewards.
+236. Daily quests refresh each day and weekly quests each week, and the panel shows when they reset.
+237. Completing a quest during a match pops a "QUEST COMPLETE +XP" message right away.
+238. Quest XP is added to your end-of-match XP as its own line.
+239. Assists now earn 10 XP each at the end of a match.
+240. Career tab now shows 23 real stats saved on this device: matches, wins, win rate, top 10s, eliminations, K/D, assists, damage, accuracy, headshots, chests, materials, builds, distance, time survived and more.
+241. Career tracks personal bests (most eliminations, most damage, best placement, longest elimination) and your favourite weapon.
+242. Career stats can be reset from the Career tab.
+243. The match summary adds headshots, assists, chests opened and longest elimination.
+244. The match summary shows "NEW PERSONAL BEST" badges when you beat a career record.
+245. The match summary lists your quests with how much progress this match added.
+246. The end screen scrolls on short screens instead of cutting off.
+247. Your pings show on the full island map with their labels.
+248. New option: touch auto-fire, which shoots while the crosshair is on an enemy.
+249. New option: touch button size (Small, Normal, Large, Extra large).
+250. New option: crosshair colour (white, green, yellow, cyan, magenta).
+251. New option: crosshair size.
+252. New option: aim as a toggle (click right mouse once to aim, again to stop).
+253. New option: auto-sprint when moving forward (Shift walks instead).
+254. Pause menu shows players alive, your elims and match time.
+255. Controls screen updated with drop, ping, emote wheel, patch notes, half-wall and floor-hatch edits.
+256. New graphics option: frame-rate limit (Unlimited, 60 or 30 FPS).
+257. New graphics option: render resolution slider (50-100%).
+258. New option: show draw calls and triangles next to the FPS counter.
+259. New BACK tab in the locker to pick a back item (or none, or the outfit's own pack); the preview turns around to show it.
+260. New daily quest: Weak Spot (hit 20 weak points while harvesting).
+261. New daily quest: Party Crasher (smash a supply piñata).
+262. New daily quest: Up We Go (get launched by a Bounce Pad or sky crystal twice).
+263. New daily quest: Now You See Me (throw 2 Smoke Canisters).
+264. New daily quest: Renovator (edit your builds 5 times).
+265. New daily quest: Road Trip (drive 400 m in a vehicle).
+266. New weekly quest: Piñata Party (smash 3 supply piñatas).
+267. Career now tracks distance driven, piñatas smashed and build edits.
+268. Patch notes highlight the words you search for.
+269. Patch notes have area chips: tap an area to show only its changes.
+270. Esc closes the lobby panels (locker, quests, career, settings, patch notes).
+271. New HUD option: minimap size (Small, Normal, Large).
+272. New HUD option: show or hide the compass.
+273. New HUD option: show or hide the kill feed.
+274. Press Enter to start a match from the lobby, or to play again from the end screen.
 
 ## HUD & mobile
 
-254. Touch CROUCH button: tap to crouch, tap while sprinting to slide (label switches to SLIDE)
-255. Key hints and the controls screen list crouch/slide, ledge climbing and short hops
-256. Haptics: supported phones vibrate on damage, eliminations and the crouch button
-257. New HUD size slider (75% to 130%) for the minimap, top bar, health, hotbar and materials.
-258. Key hints can be turned off in settings.
-259. Damage numbers can be turned off in settings.
-260. Phone vibration can be turned on or off in settings.
-261. New PING touch button on mobile.
-262. Long-press a hotbar slot (touch or mouse) to drop that item.
-263. Small messages now stack (up to three) instead of replacing each other.
-264. Health and shield bars show a white trail of the damage you just took, which drains after a moment.
-265. Health and shield bars glow while you heal or rest at a campfire.
-266. The ALIVE counter pops whenever a player is eliminated.
-267. The ELIMS counter pops when you get an elimination.
-268. Announcements when 25, 10, 5 and 3 players are left, and "FINAL TWO!" at the end.
-269. Storm timer turns red and pulses while the storm is moving or about to move.
-270. Spectating now shows a banner with the player's name, their elims and how to switch.
-271. Height above the ground and fall speed are shown while skydiving and gliding.
-272. A countdown shows how long until the bus leaves the island.
-273. Speed readout (km/h) while driving a vehicle.
-274. A circular progress ring around the crosshair shows reload progress.
-275. Crosshair turns red when it is over an enemy.
-276. Fullscreen button in the pause menu on phones and tablets.
-277. The game pauses itself when you switch to another tab or app.
-278. Phones keep the screen awake during a match.
-279. Ammo count turns orange when the magazine is low and flashes red when empty.
-280. Weapon info says OUT OF AMMO and names the ammo you need when you have none left.
-281. Health number turns red at 25 or below.
-282. Switching items briefly shows the item name in its rarity colour.
-283. Material counters bounce when you gather materials.
-284. Item name popup moved up so it no longer covers the key hints.
+275. Touch CROUCH button: tap to crouch, tap while sprinting to slide (label switches to SLIDE)
+276. Key hints and the controls screen list crouch/slide, ledge climbing and short hops
+277. Haptics: supported phones vibrate on damage, eliminations and the crouch button
+278. New HUD size slider (75% to 130%) for the minimap, top bar, health, hotbar and materials.
+279. Key hints can be turned off in settings.
+280. Damage numbers can be turned off in settings.
+281. Phone vibration can be turned on or off in settings.
+282. New PING touch button on mobile.
+283. Long-press a hotbar slot (touch or mouse) to drop that item.
+284. Small messages now stack (up to three) instead of replacing each other.
+285. Health and shield bars show a white trail of the damage you just took, which drains after a moment.
+286. Health and shield bars glow while you heal or rest at a campfire.
+287. The ALIVE counter pops whenever a player is eliminated.
+288. The ELIMS counter pops when you get an elimination.
+289. Announcements when 25, 10, 5 and 3 players are left, and "FINAL TWO!" at the end.
+290. Storm timer turns red and pulses while the storm is moving or about to move.
+291. Spectating now shows a banner with the player's name, their elims and how to switch.
+292. Height above the ground and fall speed are shown while skydiving and gliding.
+293. A countdown shows how long until the bus leaves the island.
+294. Speed readout (km/h) while driving a vehicle.
+295. A circular progress ring around the crosshair shows reload progress.
+296. Crosshair turns red when it is over an enemy.
+297. Fullscreen button in the pause menu on phones and tablets.
+298. The game pauses itself when you switch to another tab or app.
+299. Phones keep the screen awake during a match.
+300. Ammo count turns orange when the magazine is low and flashes red when empty.
+301. Weapon info says OUT OF AMMO and names the ammo you need when you have none left.
+302. Health number turns red at 25 or below.
+303. Switching items briefly shows the item name in its rarity colour.
+304. Material counters bounce when you gather materials.
+305. Item name popup moved up so it no longer covers the key hints.
+306. Hold Tab (or tap the ALIVE counter on touch) for a scoreboard of the top eliminators, their damage and who is out.
 
 ## Audio
 
-285. New stone, metal and snow footstep sounds
-286. New elimination confirm sound
-287. Bullet whiz sound when enemy shots pass close to your head
-288. New sounds for eating berries, the Hop Fizz boing and the smoke canister hiss.
-289. Distant sounds (gunfire, explosions, building) are now muffled with a low-pass filter so you can tell near from far.
-290. A low storm rumble grows louder as you approach the storm wall and fills in when you are inside it.
-291. You hear gentle water lapping when you are near the shore.
-292. Insects chirp softly during Golden Hour matches.
-293. New procedural lobby music: a four-chord loop with pads, bass, arpeggio and soft drums, generated live (no audio files).
-294. Lobby music starts on your first click or key press and stops when the match begins.
-295. Menu buttons give a soft tick when you hover them with a mouse.
-296. The last five seconds before the storm moves are counted down with beeps.
-297. New victory fanfare and a separate defeat sting at the end of a match.
-298. Storm, water and insect ambience fade out when the match ends.
-299. A chime plays when you enter a named location and when you ping.
-300. Sound effects and music now run through separate volume channels (ready for the new volume sliders).
-301. Vehicle engine and wind ambience now follow the sound effects volume.
-302. Hitting an enemy's shield plays its own brighter hit sound.
+307. New stone, metal and snow footstep sounds
+308. New elimination confirm sound
+309. Bullet whiz sound when enemy shots pass close to your head
+310. New sounds for eating berries, the Hop Fizz boing and the smoke canister hiss.
+311. Distant sounds (gunfire, explosions, building) are now muffled with a low-pass filter so you can tell near from far.
+312. A low storm rumble grows louder as you approach the storm wall and fills in when you are inside it.
+313. You hear gentle water lapping when you are near the shore.
+314. Insects chirp softly during Golden Hour matches.
+315. New procedural lobby music: a four-chord loop with pads, bass, arpeggio and soft drums, generated live (no audio files).
+316. Lobby music starts on your first click or key press and stops when the match begins.
+317. Menu buttons give a soft tick when you hover them with a mouse.
+318. The last five seconds before the storm moves are counted down with beeps.
+319. New victory fanfare and a separate defeat sting at the end of a match.
+320. Storm, water and insect ambience fade out when the match ends.
+321. A chime plays when you enter a named location and when you ping.
+322. Sound effects and music now run through separate volume channels (ready for the new volume sliders).
+323. Vehicle engine and wind ambience now follow the sound effects volume.
+324. Hitting an enemy's shield plays its own brighter hit sound.
+325. Smashing a supply piñata plays a paper-pop and confetti sound.
+326. Bounce Pads make a springy boing.
 
 ## Performance
 
-303. Particles are updated in a single pass instead of being removed one by one, cutting stutter in big fights.
-304. Particles too far away to see are no longer spawned.
-305. The particle limit now scales with the graphics quality.
-306. Changing quality only recompiles materials when shadows are actually switched on or off (shorter hitch).
-307. New battery saver option: 30 FPS, slightly lower resolution and fewer effects.
-308. The pause and controls screens redraw at 10 FPS to save power.
-309. Low-end phones (little memory or few CPU cores) now start on LOW quality.
-310. The minimap redraws at half rate on LOW and MEDIUM quality.
-311. The compass only redraws when you turn (or a ping/waypoint changes).
-312. Street lamps cast shadows only on HIGH quality; signposts skip shadows on LOW.
-313. Fewer storm rain streaks on LOW and MEDIUM quality.
-314. Birds animate at half rate on LOW quality.
-315. Bots far from you look for enemies less often and skip out-of-range players with a cheaper check.
+327. Particles are updated in a single pass instead of being removed one by one, cutting stutter in big fights.
+328. Particles too far away to see are no longer spawned.
+329. The particle limit now scales with the graphics quality.
+330. Changing quality only recompiles materials when shadows are actually switched on or off (shorter hitch).
+331. New battery saver option: 30 FPS, slightly lower resolution and fewer effects.
+332. The pause and controls screens redraw at 10 FPS to save power.
+333. Low-end phones (little memory or few CPU cores) now start on LOW quality.
+334. The minimap redraws at half rate on LOW and MEDIUM quality.
+335. The compass only redraws when you turn (or a ping/waypoint changes).
+336. Street lamps cast shadows only on HIGH quality; signposts skip shadows on LOW.
+337. Fewer storm rain streaks on LOW and MEDIUM quality.
+338. Birds animate at half rate on LOW quality.
+339. Bots far from you look for enemies less often and skip out-of-range players with a cheaper check.
+340. The old supply-drop model file is no longer downloaded (about 85 KB less to load).
 
 ## Accessibility
 
-316. New colour-blind modes (Deuteranopia, Protanopia, Tritanopia) that switch rarity colours on loot, beams, icons and the HUD to an easier-to-tell palette.
-317. New sound subtitles: captions like "[Gunfire — left, 40m]" for gunfire, footsteps, explosions, chests, building and thunder.
-318. New visual sound cues: coloured dots around the crosshair point toward nearby gunfire (red), footsteps (white), chests (gold) and building (blue).
-319. New option: reduce flashes and shaking (softer lightning, damage vignette and camera shake).
-320. New option: mono audio.
-321. New option: larger text for messages, captions and the kill feed.
-322. New option: high-contrast HUD with darker panels behind text.
-323. With subtitles on, announcer messages (storm, supply drops, players left) are captioned too.
-324. Buttons and settings show a clear yellow outline when reached with the keyboard.
-325. Settings tabs can be switched with the arrow keys and are announced to screen readers.
-326. Settings sliders, dropdowns and hotbar slots now have screen-reader labels.
+341. New colour-blind modes (Deuteranopia, Protanopia, Tritanopia) that switch rarity colours on loot, beams, icons and the HUD to an easier-to-tell palette.
+342. New sound subtitles: captions like "[Gunfire — left, 40m]" for gunfire, footsteps, explosions, chests, building and thunder.
+343. New visual sound cues: coloured dots around the crosshair point toward nearby gunfire (red), footsteps (white), chests (gold) and building (blue).
+344. New option: reduce flashes and shaking (softer lightning, damage vignette and camera shake).
+345. New option: mono audio.
+346. New option: larger text for messages, captions and the kill feed.
+347. New option: high-contrast HUD with darker panels behind text.
+348. With subtitles on, announcer messages (storm, supply drops, players left) are captioned too.
+349. Buttons and settings show a clear yellow outline when reached with the keyboard.
+350. Settings tabs can be switched with the arrow keys and are announced to screen readers.
+351. Settings sliders, dropdowns and hotbar slots now have screen-reader labels.
+352. Sound subtitles also caption piñatas and Bounce Pads.
+
+## Originality
+
+353. The 100-health-and-shield super drink is now the Mega Tonic.
+354. The health-and-shield bottle is now the Fizz Flask.
+355. The small shield drink is now the Mini Shield Vial.
+356. The big shield drink is now the Shield Canteen.
+357. The assault rifle is now the Dune Striker Rifle ("Striker" on the hotbar).
+358. The launch trap is now the Bounce Pad (with its own message).
+359. The south-west lagoon on the map is now Drowsy Bay.
+360. The industrial town is now Dustbowl Yard.
+361. Winning now shows STORM CHAMPION on the end screen and in the XP breakdown.
+362. The drop vehicle is now called the Sky Bus everywhere (jump hints and help).
+363. Supply drops are now Supply Piñatas (incoming alert, smash prompt and map label).
+364. New Supply Piñata model: a smiling paper star with coloured fringe under a striped balloon (it slowly spins as it falls).
+365. The Sky Bus is repainted sunset orange and cream.
+366. The Sky Bus now hangs from a striped blimp with tail fins and a spinning tail fan instead of a hot-air balloon.
+367. The winner's crown is now the Champion Crown with a storm-star gem crest.
+368. Six emotes have new original names (Beep Boop, Star Jumps, Quick Jabs, Tick Tock, Pumped, Big Stomp).
+369. Launch crystals are called sky crystals in messages, help and the lobby info.

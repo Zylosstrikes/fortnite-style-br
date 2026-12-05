@@ -15,6 +15,7 @@ const FPS = 30;
 A.emotes = (G.AnimData && G.AnimData.emotes) || ['dance', 'wave', 'flex', 'spin'];
 const META = (G.AnimData && G.AnimData.meta) || {};
 A.labels = Object.assign({ dance: 'DANCE', wave: 'WAVE', flex: 'FLEX', spin: 'SPIN', clap: 'CLAP', cheer: 'CHEER', salute: 'SALUTE', bow: 'BOW', shrug: 'SHRUG', robot: 'ROBOT', jacks: 'JACKS', boxing: 'BOXING' }, META.labels || {});
+Object.assign(A.labels, { robot: 'BEEP BOOP', jacks: 'STAR JUMPS', boxing: 'QUICK JABS', pendulum: 'TICK TOCK', firedup: 'PUMPED', champ: 'BIG STOMP' }); /* v5: original emote names */
 A.flips = META.flips || {};
 const easeFade = f => f * f * (3 - 2 * f);   // smoothstep cross-fade weights (no linear 'pop' at either end)
 A.names = () => Object.keys(D()).length ? Object.keys(D()) : Object.keys(C.durs || {});

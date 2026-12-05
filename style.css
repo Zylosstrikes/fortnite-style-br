@@ -523,3 +523,12 @@ body.bigtext #toastStack div { font-size: 22px; } body.bigtext #subs div { font-
 body.hicon #ammoBox, body.hicon #matsBox, body.hicon #killfeed, body.hicon #counters .pill, body.hicon #zoneDist, body.hicon #compass { background: rgba(0,0,0,.82) !important; border-radius: 4px; }
 body.hicon .bar { background: #000; border-color: #fff; } body.hicon #toastStack div, body.hicon #subs div { background: #000e; }
 #backRow{display:flex;gap:6px;flex-wrap:wrap} .pk.bk{width:auto;min-width:78px;padding:8px 10px}
+#notesChips { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; } .nchip { background: rgba(255,255,255,.1); color: #fff; border: 1px solid rgba(255,255,255,.3); border-radius: 12px; padding: 2px 8px; font: 600 11px system-ui, sans-serif; cursor: pointer; } .nchip small { opacity: .7; } .nchip.sel { background: #ffd23a; color: #222; }
+#notesBody mark { background: #ffd23a; color: #222; border-radius: 2px; padding: 0 1px; }
+#mapYou { flex-basis: 100%; text-align: center; color: #ffd23a; font-weight: 800; }
+#mini { zoom: var(--miniK, 1); } body.nocompass #compass, body.nocompass #zoneDist { display: none !important; } body.nofeed #killfeed { display: none !important; }
+#bigmap{width:min(calc(100vh - 170px),92vw);height:min(calc(100vh - 170px),92vw)} @media (max-height:520px){#bigmap{width:min(calc(100vh - 130px),92vw);height:min(calc(100vh - 130px),92vw)} #mapLegend{display:none}}
+#scoreBoard { position: absolute; left: 50%; top: 18%; transform: translateX(-50%); background: rgba(8,16,40,.9); border: 2px solid #fff; border-radius: 8px; padding: 10px 16px; font: 600 14px system-ui, sans-serif; min-width: 300px; pointer-events: auto; z-index: 6; }
+#scoreBoard h3 { margin: 0 0 6px; font: 900 18px Impact, sans-serif; letter-spacing: 1px; } #scoreBoard table { width: 100%; border-collapse: collapse; } #scoreBoard th { text-align: left; opacity: .7; font-size: 11px; } #scoreBoard td { padding: 2px 6px 2px 0; }
+#scoreBoard tr.me td { color: #ffd23a; } #scoreBoard tr.out td { opacity: .5; }
+body.touch #aliveP { pointer-events: auto; cursor: pointer; } body.touch #scoreBoard { top: 26%; font-size: 12px; min-width: 260px; }

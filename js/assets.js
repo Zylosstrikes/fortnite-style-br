@@ -8,7 +8,7 @@
 (function () {
 const G = window.G, T = THREE;
 const A = G.Assets = { base: 'assets/models/', files: {}, scenes: {}, status: {}, used: {}, enabled: !/[?&]noassets/.test(location.search) && typeof T.GLTFLoader === 'function' };
-const DEFAULT_FILES = ['weapons', 'glider', 'bus', 'chest_wood', 'chest_metal', 'heals', 'llama', 'trees', 'scenery', 'manor', 'char_default', 'char_hero', 'char_ranger', 'char_neon', 'char_frost', 'char_gold', 'char_shadow', 'char_beach', 'char_knight', 'char_circuit', 'char_dino', 'char_cow', 'char_lab', 'char_punk'];
+const DEFAULT_FILES = ['weapons', 'glider', 'bus', 'chest_wood', 'chest_metal', 'heals', 'trees', 'scenery', 'manor', 'char_default', 'char_hero', 'char_ranger', 'char_neon', 'char_frost', 'char_gold', 'char_shadow', 'char_beach', 'char_knight', 'char_circuit', 'char_dino', 'char_cow', 'char_lab', 'char_punk'];
 const TIMEOUT = 9000;
 
 /* ---------------- loading ---------------- */

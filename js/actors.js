@@ -74,6 +74,13 @@ G.selectSlot = function (a, i) {
 };
 function itemOf(s) { return !s ? null : s.type === 'weapon' ? { kind: 'weapon', w: s.w, rarity: s.rarity } : s.type === 'heal' ? { kind: 'heal', id: s.id, n: s.n } : s.type === 'gadget' ? { kind: 'gadget', id: s.id, n: s.n } : null; }
 G.itemOf = itemOf;
+/* v5 quick heal: pick the heal that fits best right now (shield items when health is full) and start using it */
+G.quickHeal = function (a) { if (!a.alive || a.state !== 'ground' || a.action || a.buildMode) return false; let best = -1, bs = -1;
+  for (let i = 1; i < 6; i++) { const s = a.inv[i]; if (!s || s.type !== 'heal') continue; const h = G.HEALS[s.id]; if (h.effect) continue; const needHp = Math.max(0, Math.min(h.hp || 0, (h.cap || 100) - a.hp)), needSh = Math.max(0, Math.min(h.sh || 0, (h.shcap || 100) - a.shield));
+    const sc = (needHp * 1.3 + needSh) / Math.sqrt(h.time); if (needHp + needSh > 0 && sc > bs) { bs = sc; best = i; } }
+  if (best < 0) { if (a.isPlayer) G.hook('msg', 'No heal you can use right now'); return false; } G.selectSlot(a, best); return G.startHeal(a); };
+/* swap two hotbar slots (never the pickaxe slot) */
+G.swapSlots = function (a, i, j) { if (i < 1 || j < 1 || i === j || i > 5 || j > 5 || a.action) return false; const t = a.inv[i]; a.inv[i] = a.inv[j]; a.inv[j] = t; if (a.sel === i) a.sel = j; else if (a.sel === j) a.sel = i; a.reloading = 0; return true; };
 /* drop the selected hotbar item in front of you (never the pickaxe) */
 G.dropSelected = function (a) { if (!a || !a.alive || a.state !== 'ground' || a.buildMode) return false; const s = a.inv[a.sel]; if (!s || s.type === 'pickaxe' || a.sel < 1) { if (a.isPlayer) G.hook('msg', "Can't drop that"); return false; }
   const it = itemOf(s); if (!it) return false; a.inv[a.sel] = null; a.action = null; a.reloading = 0; const fx = -Math.sin(a.yaw), fz = -Math.cos(a.yaw);
@@ -340,8 +347,8 @@ const Build = G.Build = {
   edit(a, ox, oy, oz, dx, dy, dz) {
     const r = G.World.raycast(ox, oy, oz, dx, dy, dz, 9); if (!r.box || !r.box.piece) return false; const p = r.box.piece; if (p.type === 'ramp') { G.hook('msg', 'Ramps cannot be edited'); return false; }
     if (p.owner && p.owner !== a) { G.hook('msg', 'You can only edit your own builds'); return false; }
-    if (p.type === 'floor') { p.edit = (p.edit + 1) % 2; Build.build(p); G.Audio.at('edit', p.cx, p.lv, p.cz); G.hook('msg', ['Solid floor', 'Floor hatch'][p.edit]); return true; }
-    p.edit = (p.edit + 1) % 4; Build.build(p); G.Audio.at('edit', p.cx, p.lv, p.cz); G.hook('msg', ['Solid wall', 'Doorway', 'Window', 'Half wall'][p.edit]); return true;
+    if (p.type === 'floor') { p.edit = (p.edit + 1) % 2; Build.build(p); G.Audio.at('edit', p.cx, p.lv, p.cz); G.hook('edited', a, p); G.hook('msg', ['Solid floor', 'Floor hatch'][p.edit]); return true; }
+    p.edit = (p.edit + 1) % 4; Build.build(p); G.Audio.at('edit', p.cx, p.lv, p.cz); G.hook('edited', a, p); G.hook('msg', ['Solid wall', 'Doorway', 'Window', 'Half wall'][p.edit]); return true;
   }
 };
 G.damagePiece = function (p, dmg) { if (p.dead) return; p.hp -= dmg; p.dmgd = true; p.shake = 0.16; FX.burst(p.cx, p.lv + 1.5, p.cz, G.MATS[p.mat].color, 2, 3, 0.15, 0.4, 10); if (p.hp <= 0) Build.destroy(p); else { Build.tint(p); if (G.livePieces.indexOf(p) < 0) G.livePieces.push(p); } };

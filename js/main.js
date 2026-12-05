@@ -33,7 +33,7 @@ function init() {
   { const GQ = G.Q; GQ.auto = !Q.has('noadapt'); G.shadowsOn = true; const ql = Q.has('q') ? parseInt(Q.get('q'), 10) : (detectTouch() || Math.min(innerWidth, innerHeight) < 600 ? ((navigator.deviceMemory && navigator.deviceMemory <= 3) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) ? 0 : 1) : 2); /* v5: low-end phones start on LOW */ GQ.max = 2; GQ.apply(isNaN(ql) ? 1 : ql); if (Q.has('q')) GQ.auto = false; }
   pvInit();
   // bus
-  G.bus = { mesh: G.makeBus(), active: false, x: 0, y: 220, z: 0, dx: 1, dz: 0, vx: 0, vz: 0, t: 0 }; scene.add(G.bus.mesh);
+  G.bus = { mesh: G.restyleBus ? G.restyleBus(G.makeBus()) : G.makeBus(), active: false, x: 0, y: 220, z: 0, dx: 1, dz: 0, vx: 0, vz: 0, t: 0 }; scene.add(G.bus.mesh);
   // storm wall
   stormMat = new T.ShaderMaterial({ transparent: true, side: T.DoubleSide, depthWrite: false, fog: false, uniforms: { time: { value: 0 }, cam: { value: new T.Vector3() } },
     vertexShader: 'varying vec3 vP; void main(){ vP = (modelMatrix*vec4(position,1.0)).xyz; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
@@ -71,7 +71,7 @@ function startBus() {
 function updateBus(dt) {
   const b = G.bus; if (!b.active) { if (state.phase === 'lobby') { orbit += dt * 0.04; b.x = Math.cos(orbit * 2.2) * 330; b.z = Math.sin(orbit * 2.2) * 330; b.y = 200; b.dx = -Math.sin(orbit * 2.2); b.dz = Math.cos(orbit * 2.2); } }
   else { b.t += dt; b.x += b.vx * dt; b.z += b.vz * dt; if (b.t > b.dur) { b.active = false; for (const a of G.actors) if (a.alive && a.state === 'bus') G.jumpFromBus(a, b); b.mesh.visible = false; } }
-  b.mesh.position.set(b.x, b.y + Math.sin(G.time * 0.8) * 1.1, b.z); b.mesh.rotation.y = Math.atan2(-b.dx, -b.dz); b.mesh.rotation.z = Math.sin(G.time * 0.6) * 0.035; if (b.active && Math.random() < dt * 12) G.FX.spawn(b.x - b.dx * 7 + G.rand(-1, 1), b.y + 2 + G.rand(-1, 1), b.z - b.dz * 7 + G.rand(-1, 1), -b.dx * 3, 0.3, -b.dz * 3, 0xf4f4f4, 0.9, 1.6, -0.2); /* v5: bus bobs, sways and leaves a puffy trail */ b.mesh.userData.prop.rotation.z += dt * 18;
+  b.mesh.position.set(b.x, b.y + Math.sin(G.time * 0.8) * 1.1, b.z); b.mesh.rotation.y = Math.atan2(-b.dx, -b.dz); b.mesh.rotation.z = Math.sin(G.time * 0.6) * 0.035; if (b.active && Math.random() < dt * 12) G.FX.spawn(b.x - b.dx * 7 + G.rand(-1, 1), b.y + 2 + G.rand(-1, 1), b.z - b.dz * 7 + G.rand(-1, 1), -b.dx * 3, 0.3, -b.dz * 3, 0xf4f4f4, 0.45, 1.4, -0.2); /* v5: bus bobs, sways and leaves a puffy trail */ b.mesh.userData.prop.rotation.z += dt * 18;
   if (b.active) for (const a of G.actors) if (a.alive && a.state === 'bus') { a.x = b.x; a.y = b.y; a.z = b.z; }
 }
 
@@ -125,7 +125,7 @@ function startMatch() {
   $('lobby').classList.add('hidden'); $('hud').classList.remove('hidden'); $('busHint').style.display = 'block'; state.phase = 'playing'; state.startT = G.time; G.wakeLock(true); state.ended = false; state.spec = null; state.matchOver = false; state.paused = false;
   if (!NOLOCK) lock();
   $('lobbyInfo').textContent = '';
-  if (G.touchOn) { $('touch').classList.remove('hidden'); $('lookpad').classList.remove('hidden'); $('busHint').innerHTML = 'Tap <b>DROP</b> to jump from the Battle Bus!'; $('pause').querySelector('p').textContent = 'Tap RESUME to keep playing.'; layoutTouch(); }
+  if (G.touchOn) { $('touch').classList.remove('hidden'); $('lookpad').classList.remove('hidden'); $('busHint').innerHTML = 'Tap <b>DROP</b> to jump from the Sky Bus!'; $('pause').querySelector('p').textContent = 'Tap RESUME to keep playing.'; layoutTouch(); }
 }
 const UI = () => G.UI;
 function lock() { if (NOLOCK || G.touchOn) return; const c = $('c'); if (!c.requestPointerLock) { lockFailed(); return; } try { const p = c.requestPointerLock(); if (p && p.catch) p.catch(lockFailed); } catch (e) { lockFailed(); } }
@@ -210,12 +210,16 @@ function bindInput() {
       case 'KeyB': openEmoteMenu(true); break;
       case 'Space': act.jump(); break; case 'KeyV': break; case 'KeyE': act.interact(); break; case 'KeyR': act.reload(); break;
       case 'KeyQ': act.build('wall'); break; case 'KeyF': act.build('floor'); break; case 'KeyZ': act.build('ramp'); break; case 'KeyC': act.build('roof'); break;
-      case 'KeyG': act.mat(); break; case 'KeyX': act.edit(); break; case 'KeyL': act.ping(); break; case 'KeyK': G.dropSelected(G.player); break;
+      case 'KeyG': act.mat(); break; case 'KeyX': act.edit(); break; case 'KeyL': act.ping(); break; case 'KeyK': G.dropSelected(G.player); break; case 'KeyJ': G.quickHeal(G.player); break;
       case 'KeyT': act.emote('dance'); break; case 'KeyY': act.emote('wave'); break; case 'KeyU': act.emote('flex'); break; case 'KeyI': act.emote('spin'); break;
       default: if (/^Digit[1-6]$/.test(e.code)) act.slot(+e.code[5] - 1);
     }
   });
-  window.addEventListener('keyup', e => { keys[e.code] = false; });
+  window.addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'Tab') G.UI.scoreboard(false); });
+  // v5: Enter = PLAY in the lobby and PLAY AGAIN on the end screen; hold Tab for the scoreboard
+  window.addEventListener('keydown', e => { const tg = e.target && e.target.tagName; if (tg === 'INPUT' || tg === 'SELECT' || tg === 'TEXTAREA') return;
+    if (e.code === 'Enter') { if (state.phase === 'lobby' && G.LobbyUI && G.LobbyUI.tab() === 'play' && $('lobbySettings').classList.contains('hidden') && $('notesPanel').classList.contains('hidden')) $('playBtn').click(); else if (!$('end').classList.contains('hidden')) $('againBtn').click(); }
+    if (e.code === 'Tab' && state.phase === 'playing' && !e.repeat) G.UI.scoreboard(true); });
   window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouse.l = mouse.r = false; });
   const cv = $('c');
   window.addEventListener('mousedown', e => {
@@ -362,6 +366,7 @@ function initTouch() {
     const b = document.createElement('div'); b.className = 'mb'; b.id = 'tb-' + id; b.innerHTML = ic; b.setAttribute('role', 'button'); b.setAttribute('aria-label', id); mc.appendChild(b); TB[id] = b; bindPtr(b, { down: fn }); }
   TB.sound.classList.toggle('muted', !!G.Audio.muted);
   bindPtr($('mini'), { down: () => act.map() });
+  bindPtr($('aliveP'), { down: () => { G.UI.scoreboard(); clearTimeout(G._sbT); G._sbT = setTimeout(() => G.UI.scoreboard(false), 5000); } });
   /* ---- emote wheel: one button opens it ---- */
   const ew = document.createElement('div'); ew.id = 'emoteWheel'; ew.className = 'hidden';
   ew.innerHTML = '<div class="ring"></div>'; t.appendChild(ew); const ring = ew.firstChild;
@@ -408,7 +413,7 @@ function lootSub(a, it) { // v5 prompt detail line: weapon stats, heal amounts, 
 function findInteract() {
   const a = G.player; if (!a.alive || a.state !== 'ground') return null; if (a.vehicle) return { kind: 'exit', text: 'Exit vehicle' };
   let best = null, bd = 99;
-  const c = G.nearestChest(a, 3.4); if (c) { const d = Math.hypot(c.x - a.x, c.z - a.z); best = { kind: 'chest', o: c, text: c.kind === 'llama' ? 'Smash Supply Llama' : c.kind === 'truck' ? 'Open Armored Truck' : c.kind === 'ammobox' ? 'Open Ammo Box' : 'Open ' + (c.style === 'metal' ? 'Blue Metal' : 'Wooden') + ' Chest (' + G.RARITY[c.rar].name + ')', color: G.RARITY[c.rar].color }; bd = d; }
+  const c = G.nearestChest(a, 3.4); if (c) { const d = Math.hypot(c.x - a.x, c.z - a.z); best = { kind: 'chest', o: c, text: c.kind === 'llama' ? 'Smash Supply Piñata' : c.kind === 'truck' ? 'Open Armored Truck' : c.kind === 'ammobox' ? 'Open Ammo Box' : 'Open ' + (c.style === 'metal' ? 'Blue Metal' : 'Wooden') + ' Chest (' + G.RARITY[c.rar].name + ')', color: G.RARITY[c.rar].color }; bd = d; }
   const l = G.nearestLoot(a, 3.2); if (l) { const d = Math.hypot(l.x - a.x, l.z - a.z); if (d < bd) { bd = d; best = { kind: 'loot', o: l, text: 'Pick up ' + G.itemName(l.item), sub: lootSub(a, l.item), color: G.RARITY[l.item.rarity !== undefined ? l.item.rarity : 0].color }; } }
   const v = G.nearestVehicle(a, 3.4); if (v) { const d = Math.hypot(v.x - a.x, v.z - a.z); if (d < bd) { bd = d; best = { kind: 'veh', o: v, text: 'Drive Buggy' }; } }
   if (!best && G.Extras) { const b = a.hideLock ? a.hideLock : G.Extras.nearestBush(a, 3.4); if (b && (a.hideLock || Math.hypot(b.x - a.x, b.z - a.z) > b.r * 0.6)) best = { kind: 'bush', o: b, text: a.hideLock ? 'Leave bush' : 'Hide in bush' }; }
@@ -607,7 +612,7 @@ G.debug = {
 const boot = () => {
   try { init(); } catch (e) { $('loadMsg').textContent = 'Failed to start: ' + e.message; console.error(e); throw e; }
   $('loading').style.display = 'none'; state.phase = 'lobby'; G.Audio.lobbyMusic && 0; 
-  $('lobbyInfo').innerHTML = 'Island: ' + G.POIS.length + ' named locations • ' + G.World.buildings.length + ' buildings • ' + G.chests.length + ' chests & supply trucks • ' + G.Extras.bushes.length + ' bushes • ' + G.Extras.camps.length + ' campfires • ' + G.Extras.rifts.length + ' rifts<br>35 players • 34 AI bots • storm shrinks in 6 phases<br>Three.js (bundled locally) — all art generated procedurally';
+  $('lobbyInfo').innerHTML = 'Island: ' + G.POIS.length + ' named locations • ' + G.World.buildings.length + ' buildings • ' + G.chests.length + ' chests & supply trucks • ' + G.Extras.bushes.length + ' bushes • ' + G.Extras.camps.length + ' campfires • ' + G.Extras.rifts.length + ' sky crystals<br>35 players • 34 AI bots • storm shrinks in 6 phases<br>Three.js (bundled locally) — all art generated procedurally';
   requestAnimationFrame(frame);
   if (Q.has('autostart') || sessionStorage.getItem('sf_auto')) { sessionStorage.removeItem('sf_auto'); setTimeout(() => startMatch(), 200); }
 };
