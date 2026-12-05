@@ -95,6 +95,7 @@ G.Audio.onAt = function (name, x, y, z, d) {
   if (S.subtitles) { const box = $('subs'); if (box) { const el = document.createElement('div'); el.textContent = '[' + cat + (d > 2 ? ' — ' + dirWord(x, z) + ', ' + Math.round(d) + 'm' : '') + ']'; box.appendChild(el); while (box.children.length > 4) box.firstChild.remove(); setTimeout(() => el.remove(), 3200); } }
   if (S.cues && d < 70) { const host = $('cueRing'); if (host) { const rel = Math.atan2(x - p.x, -(z - p.z)) + (p.yaw || 0); const el = document.createElement('i'); el.style.setProperty('--a', rel.toFixed(3) + 'rad'); el.style.setProperty('--c', CUECOL[cat] || '#fff'); el.title = cat; host.appendChild(el); setTimeout(() => el.remove(), 1100); } }
 };
+G.caption = function (txt) { if (!G.settings.subtitles) return; const box = $('subs'); if (!box) return; const el = document.createElement('div'); el.className = 'ann'; el.textContent = '[Announcer: ' + txt + ']'; box.appendChild(el); while (box.children.length > 4) box.firstChild.remove(); setTimeout(() => el.remove(), 3600); };
 /* ---------- wiring ---------- */
 Meta.init = function () {
   chain('hitmarker', (head) => { if (head && M) M.headHits++; });

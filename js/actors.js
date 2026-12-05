@@ -73,6 +73,12 @@ G.selectSlot = function (a, i) {
   if (a.action) a.action = null; a.reloading = 0; if (a.sel !== i && G.Anim && a.rig && a.state === 'ground') G.Anim.trigger(a, 'equip'); if (a.sel !== i) a.equipT = G.time + 0.22; a.sel = i; a.buildMode = false; G.updateHeld(a); if (a.isPlayer) G.Audio.play('click', 0.6);
 };
 function itemOf(s) { return !s ? null : s.type === 'weapon' ? { kind: 'weapon', w: s.w, rarity: s.rarity } : s.type === 'heal' ? { kind: 'heal', id: s.id, n: s.n } : s.type === 'gadget' ? { kind: 'gadget', id: s.id, n: s.n } : null; }
+G.itemOf = itemOf;
+/* drop the selected hotbar item in front of you (never the pickaxe) */
+G.dropSelected = function (a) { if (!a || !a.alive || a.state !== 'ground' || a.buildMode) return false; const s = a.inv[a.sel]; if (!s || s.type === 'pickaxe' || a.sel < 1) { if (a.isPlayer) G.hook('msg', "Can't drop that"); return false; }
+  const it = itemOf(s); if (!it) return false; a.inv[a.sel] = null; a.action = null; a.reloading = 0; const fx = -Math.sin(a.yaw), fz = -Math.cos(a.yaw);
+  const dx = a.x + fx * 1.6, dz = a.z + fz * 1.6; G.addLoot(it, dx, Math.max(G.World.groundY(dx, dz, a.y + 1), G.WATER_Y), dz);
+  G.Audio.at('puff', a.x, a.y, a.z, 0.5); if (a.isPlayer) G.hook('msg', 'Dropped ' + G.itemName(it)); return true; };
 G.dropAt = function (item, x, y, z, spread) { const ang = Math.random() * 6.28, r = spread === undefined ? G.rand(0.8, 1.6) : spread; const lx = x + Math.cos(ang) * r, lz = z + Math.sin(ang) * r; return G.addLoot(item, lx, Math.max(y, G.World.heightAt(lx, lz) + 0.1), lz); };
 G.giveItem = function (a, item) {
   if (item.kind === 'ammo') { const m = G.AMMO[item.t].max, take = Math.min(item.n, m - a.ammo[item.t]); if (take <= 0) return { ok: false, rem: item.n }; a.ammo[item.t] += take; return { ok: true, rem: item.n - take }; }
@@ -123,7 +129,7 @@ G.damageActor = function (t, dmg, att, head, wname, dist) {
   dmg = Math.round(dmg); if (dmg <= 0) return; let rem = dmg, shPart = 0; const hadShield = t.shield > 0;
   if (t.shield > 0) { const s = Math.min(t.shield, rem); t.shield -= s; rem -= s; shPart = s; } const real = shPart + Math.min(rem, Math.max(0, t.hp)); t.hp -= rem; t.stats.taken += real; t.lastHitT = G.time; t.lastAttacker = att;
   const broke = hadShield && t.shield <= 0 && t.hp > 0; if (broke) { FX.burst(t.x, t.y + 1.3, t.z, 0x6ec6ff, 14, 6, 0.16, 0.5, 6); G.Audio.at('shieldbreak', t.x, t.y, t.z, t.isPlayer ? 1 : 0.8); G.hook('shieldbreak', t, att); }
-  if (att && att !== t) { att.stats.dealt += real; att.stats.hits++; if (t.rig && t.rig.hurtFlash) t.rig.hurtFlash(); if (att.isPlayer) { t.dmgBy = t.dmgBy || {}; t.dmgBy.p = G.time; G.hook('hitmarker', head, t.hp <= 0, dmg, broke); G.Audio.play(head ? 'headshot' : 'hit', 0.6 + Math.min(0.5, dmg / 120)); G.hook('dmgnum', t, dmg, head, shPart > 0 && rem <= 0); } }
+  if (att && att !== t) { att.stats.dealt += real; att.stats.hits++; if (t.rig && t.rig.hurtFlash) t.rig.hurtFlash(); if (att.isPlayer) { t.dmgBy = t.dmgBy || {}; t.dmgBy.p = G.time; G.hook('hitmarker', head, t.hp <= 0, dmg, broke); G.Audio.play(head ? 'headshot' : (shPart > 0 && rem <= 0 ? 'hitsh' : 'hit'), 0.6 + Math.min(0.5, dmg / 120)); G.hook('dmgnum', t, dmg, head, shPart > 0 && rem <= 0); } }
   if (G.Anim && t.hp > 0 && G.time - (t.lastHitAnim || -9) > 0.3) { t.lastHitAnim = G.time; G.Anim.trigger(t, 'hit'); }
   if (t.isPlayer) { G.Audio.play('hurt'); if (att) G.hook('damaged', att, dmg); }
   else if (G.AI) G.AI.onHit(t, att);

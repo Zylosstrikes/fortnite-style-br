@@ -37,7 +37,7 @@ G.Audio = (function () {
     } catch (e) { ctx = null; }
   }
   function route(g, pan) {
-    const out = bus || master; if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = G.clamp(pan || 0, -1, 1); g.connect(p); p.connect(out); } else g.connect(out);
+    const out = bus || master; if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = G.Audio && G.Audio.mono ? 0 : G.clamp(pan || 0, -1, 1); g.connect(p); p.connect(out); } else g.connect(out);
   }
   function tone(f, dur, type, vol, slide, delay, pan) {
     if (!ctx || muted || voices > 40) return;
@@ -68,6 +68,7 @@ G.Audio = (function () {
     pickup: (v) => { tone(660, 0.07, 'triangle', 0.25 * v); tone(990, 0.1, 'triangle', 0.25 * v, 0, 0.06); },
     chest: (v, p, r) => { const n = 3 + (r || 0), base = [523, 587, 659, 784, 880, 1047, 1175, 1319]; for (let i = 0; i < n; i++) tone(base[i] * (r >= 3 ? 1.0 : 1), 0.18, 'triangle', 0.25 * v, 0, i * 0.07, p); if (r >= 3) tone(base[n - 1] * 2, 0.4, 'sine', 0.12 * v, 0, n * 0.07, p); }, // v5 longer arpeggio for rarer chests
     hit: (v) => tone(1500, 0.05, 'square', 0.14 * v, 900),
+    hitsh: (v) => { tone(2300, 0.05, 'triangle', 0.13 * v, 1700); tone(3400, 0.04, 'sine', 0.07 * v, 2600, 0.015); },
     headshot: (v) => { tone(2000, 0.08, 'square', 0.18 * v, 1200); tone(1000, 0.1, 'triangle', 0.18 * v, 0, 0.03); },
     hurt: (v) => { tone(160, 0.18, 'sawtooth', 0.3 * v, 70); noise(0.1, 0.2 * v, 1200, 'lowpass'); },
     build: (v, p) => { noise(0.12, 0.5 * v, 500, 'lowpass', p); tone(140, 0.09, 'square', 0.18 * v, 70, 0, p); },

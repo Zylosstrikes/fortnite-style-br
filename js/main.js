@@ -122,7 +122,7 @@ function startMatch() {
   const skin = playerSkin();
   G.time = 0; G._xpDone = false; G.Extras.llamaT = 45; G.Extras.llamaN = 0; const pl = G.player = G.createActor(name, true, skin); pl.stats.born = 0; G.view = pl;
   G.Audio.ambientStart(); startBus(); G.spawnBots(34); initStorm(); G.spawnVehicles();
-  $('lobby').classList.add('hidden'); $('hud').classList.remove('hidden'); $('busHint').style.display = 'block'; state.phase = 'playing'; state.ended = false; state.spec = null; state.matchOver = false; state.paused = false;
+  $('lobby').classList.add('hidden'); $('hud').classList.remove('hidden'); $('busHint').style.display = 'block'; state.phase = 'playing'; state.startT = G.time; G.wakeLock(true); state.ended = false; state.spec = null; state.matchOver = false; state.paused = false;
   if (!NOLOCK) lock();
   $('lobbyInfo').textContent = '';
   if (G.touchOn) { $('touch').classList.remove('hidden'); $('lookpad').classList.remove('hidden'); $('busHint').innerHTML = 'Tap <b>DROP</b> to jump from the Battle Bus!'; $('pause').querySelector('p').textContent = 'Tap RESUME to keep playing.'; layoutTouch(); }
@@ -174,7 +174,9 @@ const act = {
   edit() { const a = G.player; if (!a.alive || a.state !== 'ground') return; const d = camDir(); G.Build.edit(a, camera.position.x, camera.position.y, camera.position.z, d.x, d.y, d.z); },
   emote(n) { if (G.player.alive) G.startEmote(G.player, n); },
   map() { toggleMap(); },
-  pause() { if (state.phase !== 'playing' || state.ended === true) return; state.paused = true; keys.KeyW = keys.KeyA = keys.KeyS = keys.KeyD = false; mouse.l = false; $('pause').classList.remove('hidden'); },
+  pause() { if (state.phase !== 'playing' || state.ended === true) return; state.paused = true; keys.KeyW = keys.KeyA = keys.KeyS = keys.KeyD = false; mouse.l = false; $('pause').classList.remove('hidden');
+    { const p = G.player, mt = Math.floor(G.time - (state.startT || 0)); $('pauseStats').innerHTML = '<span><b>' + G.aliveCount() + '</b>alive</span><span><b>' + p.kills + '</b>elims</span><span><b>' + Math.floor(mt / 60) + ':' + String(mt % 60).padStart(2, '0') + '</b>match time</span>'; }
+    if (document.fullscreenEnabled && G.touchOn) $('fsBtn').style.display = ''; },
   mute() { const m = G.Audio.toggleMute(); G.UI.toast(m ? 'Sound off' : 'Sound on', 800, true); return m; },
   help() { toggleHelp(); },
 };
@@ -208,7 +210,7 @@ function bindInput() {
       case 'KeyB': openEmoteMenu(true); break;
       case 'Space': act.jump(); break; case 'KeyV': break; case 'KeyE': act.interact(); break; case 'KeyR': act.reload(); break;
       case 'KeyQ': act.build('wall'); break; case 'KeyF': act.build('floor'); break; case 'KeyZ': act.build('ramp'); break; case 'KeyC': act.build('roof'); break;
-      case 'KeyG': act.mat(); break; case 'KeyX': act.edit(); break; case 'KeyB': act.ping(); break;
+      case 'KeyG': act.mat(); break; case 'KeyX': act.edit(); break; case 'KeyL': act.ping(); break; case 'KeyK': G.dropSelected(G.player); break;
       case 'KeyT': act.emote('dance'); break; case 'KeyY': act.emote('wave'); break; case 'KeyU': act.emote('flex'); break; case 'KeyI': act.emote('spin'); break;
       default: if (/^Digit[1-6]$/.test(e.code)) act.slot(+e.code[5] - 1);
     }
@@ -224,13 +226,13 @@ function bindInput() {
       // click-and-drag look: a quick click shoots, holding still fires, moving the mouse while pressed turns the camera
       dragging = true; dragX = e.clientX; dragY = e.clientY; dragMoved = 0;
       if (e.button === 0) { clearTimeout(dragT); dragT = setTimeout(() => { dragT = 0; if (dragging && dragMoved < 6) { mouse.l = true; mouse.lEdge = true; } }, 150); }
-      if (e.button === 2) mouse.r = true; return;
+      if (e.button === 2) mouse.r = LS.aimToggle ? !mouse.r : true; return;
     }
-    if (e.button === 0) { mouse.l = true; mouse.lEdge = true; } if (e.button === 2) mouse.r = true; if (e.button === 1) { e.preventDefault(); act.ping(); }
+    if (e.button === 0) { mouse.l = true; mouse.lEdge = true; } if (e.button === 2) mouse.r = LS.aimToggle ? !mouse.r : true; if (e.button === 1) { e.preventDefault(); act.ping(); }
   });
   window.addEventListener('mouseup', e => {
     if (dragging && e.button === 0 && dragT) { clearTimeout(dragT); dragT = 0; if (dragMoved < 6) { mouse.l = true; mouse.lEdge = true; fireRel = true; } }  // quick click = one shot
-    if (e.button === 0 && !fireRel) mouse.l = false; if (e.button === 2) mouse.r = false; if (!e.buttons) dragging = false;
+    if (e.button === 0 && !fireRel) mouse.l = false; if (e.button === 2 && !LS.aimToggle) mouse.r = false; if (!e.buttons) dragging = false;
   });
   window.addEventListener('contextmenu', e => e.preventDefault());
   window.addEventListener('mousemove', e => {
@@ -253,7 +255,10 @@ function bindInput() {
   $('optShadow').onchange = e => { G.shadowsOn = e.target.checked; G.Q.applied = -1; G.Q.apply(G.Q.level); };
   $('optSound').onchange = e => { if (G.Audio.muted === e.target.checked) G.Audio.toggleMute(); };
   const saved = localStorage.getItem('sf_name'); if (saved) $('nameInput').value = saved;
-  document.addEventListener('visibilitychange', () => { if (document.hidden && state.phase === 'playing' && !state.ended) { /* auto-pause by pointer lock loss */ } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && state.phase === 'playing' && !state.ended && !state.paused && G.player && G.player.alive && !state.mapOpen) act.pause(); if (!document.hidden && state.phase === 'playing') G.wakeLock(true); });
+  // keep a phone screen awake during a match
+  let wl = null; G.wakeLock = on => { try { if (on && navigator.wakeLock && !wl && !document.hidden) navigator.wakeLock.request('screen').then(l => { wl = l; l.addEventListener('release', () => { wl = null; }); }).catch(() => { }); else if (!on && wl) { wl.release(); wl = null; } } catch (e) { } };
+  $('fsBtn').addEventListener('click', () => { try { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => { }); } catch (e) { } });
 }
 /* full map: drag to pan, pinch / wheel / buttons to zoom, tap or click (without dragging) to set a waypoint */
 function initMapInput() {
@@ -287,9 +292,10 @@ function detectTouch() {
   return ('ontouchstart' in window) && !mm('(pointer:fine)') && !mm('(hover:hover)');
 }
 /* One scale factor drives every touch control so the layout is identical in shape on every phone/tablet. */
+G.layoutTouch = () => layoutTouch();
 function layoutTouch() {
   if (!G.touchOn) return; const w = innerWidth, h = innerHeight, port = h >= w, r = document.documentElement.style;
-  const s = port ? G.clamp(w / 390, 0.82, 1.2) : G.clamp(h / 390, 0.8, 1.2);
+  const s = (port ? G.clamp(w / 390, 0.82, 1.2) : G.clamp(h / 390, 0.8, 1.2)) * (LS.touchSize || 1);
   const slot = port ? Math.floor(Math.min(50, (w - 28 - 5 * 4) / 6)) : Math.floor(Math.min(46, h * 0.115, (w - 640) / 6 + 20));
   r.setProperty('--s', s.toFixed(3)); r.setProperty('--slot', Math.max(34, slot) + 'px');
   // portrait: controls sit above the ammo/health/hotbar stack; landscape: stack lives between the two thumbs
@@ -467,7 +473,7 @@ function updateCamera(dt) {
       const r = G.World.raycast(head.x, head.y, head.z, dx / len, dy / len, dz / len, len + 0.25); const t = r.hit && r.t < len + 0.25 ? Math.max(0.35, r.t - 0.3) : len;
       camPos.set(head.x + dx / len * t, head.y + dy / len * t, head.z + dz / len * t); const gh = G.World.heightAt(camPos.x, camPos.z) + 0.45; if (camPos.y < gh) camPos.y = gh;
     }
-    const sh = G.FX.shake * 0.35 * LS.shake; camera.position.set(camPos.x + (Math.random() - 0.5) * sh, camPos.y + (Math.random() - 0.5) * sh, camPos.z + (Math.random() - 0.5) * sh);
+    const sh = G.FX.shake * 0.35 * LS.shake * (LS.reduceFlash ? 0.3 : 1); camera.position.set(camPos.x + (Math.random() - 0.5) * sh, camPos.y + (Math.random() - 0.5) * sh, camPos.z + (Math.random() - 0.5) * sh);
     // sprint: footfall-synced camera bob / sway / roll + a quick FOV kick when the sprint starts
     const sprinting = w === p && w.state === 'ground' && w.onGround && !w.vehicle && w.input.sprint && w.speedNow > 6 && !ads && !G.scoped;
     camFX.k += ((sprinting ? 1 : 0) - camFX.k) * Math.min(1, dt * 6); camFX.ph += dt * (w.speedNow || 0) * 1.9;
@@ -480,6 +486,10 @@ function updateCamera(dt) {
     fovT = G.scoped ? it && G.WEAPONS[it.w].zoom : ads ? (ADS_FOV[it.w] || 58) : (w.state === 'freefall' ? 85 : w.input.sprint && w.speedNow > 6 ? LS.fov + 5 + 7 * camFX.kick : LS.fov) + (w.slideK || 0) * 8;
     // aim point
     const dd = camDir(); const rr = G.World.raycast(camera.position.x, camera.position.y, camera.position.z, dd.x, dd.y, dd.z, 400); if (rr.hit) { aim.x = rr.x; aim.y = rr.y; aim.z = rr.z; } else { aim.x = camera.position.x + dd.x * 300; aim.y = camera.position.y + dd.y * 300; aim.z = camera.position.z + dd.z * 300; }
+    { let foe = null; const ox = camera.position.x, oy = camera.position.y, oz = camera.position.z, lim = Math.min(160, (rr.hit ? Math.hypot(rr.x - ox, rr.y - oy, rr.z - oz) : 300) + 0.8);
+      for (const t of G.actors) { if (t === G.player || !t.alive || t.state === 'bus') continue; const ex = t.x - ox, ey = t.y + 1.1 - oy, ez = t.z - oz; const al = ex * dd.x + ey * dd.y + ez * dd.z; if (al < 1 || al > lim) continue;
+        const px = ex - dd.x * al, py = ey - dd.y * al, pz = ez - dd.z * al; if (px * px + py * py * 0.35 + pz * pz < 0.42) { foe = t; break; } }
+      G.aimFoe = foe; const cr = $('cross'); if (cr) cr.classList.toggle('foe', !!foe && G.player.alive && !G.player.buildMode); }
     // hide player model when scoped
     if (w === p) p.rig.root.visible = !G.scoped && p.state !== 'bus' && p.alive || (!p.alive);
   }
@@ -496,7 +506,7 @@ function updateCamera(dt) {
 function updatePlayer(dt) {
   const a = G.player; if (!a.alive) return; const inp = a.input;
   if (!a.vehicle) a.yaw = yaw; a.pitch = pitch;
-  inp.f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0); inp.s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0); inp.sprint = !!(keys.ShiftLeft || keys.ShiftRight);
+  inp.f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0); inp.s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0); inp.sprint = !!(keys.ShiftLeft || keys.ShiftRight); if (LS.autoSprint && !G.touchOn) inp.sprint = !inp.sprint && inp.f > 0 && !mouse.r; // auto-sprint: Shift walks instead
   { const cr = !!keys.KeyV, edge = cr && !crPrev; crPrev = cr; if (edge && LS.crouchToggle) a.crouchTog = !a.crouchTog; if (edge || touchCrouchEdge) inp.crouchEdge = true; touchCrouchEdge = false;
     inp.crouch = (LS.crouchToggle ? !!a.crouchTog : cr) || touchCrouch; if (inp.crouch && inp.sprint && !a.slide && a.speedNow < 6.4) inp.sprint = false; }
   inp.jumpHeld = !!keys.Space;
@@ -510,8 +520,8 @@ function updatePlayer(dt) {
     if (a.buildMode) {
       if (mouse.l && a.placeCD <= 0) { const sp = G.Build.spec(a, a.buildType); const ok = G.Build.canPlace(a, sp); if (!ok && a.mats[a.buildMat] < 10) { const alt = ['wood', 'stone', 'metal'].find(k => a.mats[k] >= 10); if (alt) { a.buildMat = alt; G.UI.toast('Out of materials — switched to ' + alt.toUpperCase(), 1100, true); } } // v5 auto-switch
         const ok2 = ok || G.Build.canPlace(a, sp); if (ok2) { G.Build.place(a, sp); a.placeCD = 0.09; } else if (mouse.lEdge) { G.UI.toast(a.mats[a.buildMat] < 10 ? 'Not enough materials' : 'Spot taken', 800, true); } }
-    } else if (mouse.l) {
-      if (it && it.type === 'weapon') { const W = G.WEAPONS[it.w]; if (W.auto || mouse.lEdge) G.tryFire(a, aim.x, aim.y, aim.z); }
+    } else if (mouse.l || (G.touchOn && LS.autoFire && G.aimFoe && it && it.type === 'weapon')) {
+      if (it && it.type === 'weapon') { const W = G.WEAPONS[it.w]; if (W.auto || mouse.lEdge || !mouse.l) G.tryFire(a, aim.x, aim.y, aim.z); }
       else if (it && it.type === 'pickaxe') G.startSwing(a);
       else if (it && it.type === 'heal' && mouse.lEdge) G.startHeal(a);
       else if (it && it.type === 'gadget' && mouse.lEdge) G.useGadget(a, aim.x, aim.y, aim.z);

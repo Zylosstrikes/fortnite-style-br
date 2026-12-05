@@ -6,32 +6,35 @@ const UI = G.UI = { skinColor: G.SKIN_COLORS[5], pick: (function () { try { cons
 let toastT = 0, sigs = {};
 /* ---------- look settings (sensitivity, invert-Y, pitch limit), saved in localStorage ---------- */
 const LS_DEF = G.SETTINGS_DEF = { sens: 1, adsSens: 0.7, invertY: false, pitch: 80, crouchToggle: false, botDiff: 1, haptics: true,
-  quality: -1, fps: false, fov: 72, shake: 1, master: 1, music: 0.6, sfx: 1, hudScale: 1, keyHints: true, dmgNums: true, tod: 'random', colorblind: 0, subtitles: false, cues: false };
-const LS_RANGE = G.SETTINGS_RANGE = { sens: [0.25, 3], adsSens: [0.3, 1.2], pitch: [40, 89], botDiff: [0, 2], quality: [-1, 2], fov: [60, 95], shake: [0, 1], master: [0, 1], music: [0, 1], sfx: [0, 1], hudScale: [0.75, 1.3], colorblind: [0, 3] };
+  quality: -1, fps: false, fov: 72, shake: 1, master: 1, music: 0.6, sfx: 1, hudScale: 1, keyHints: true, dmgNums: true, tod: 'random', colorblind: 0, subtitles: false, cues: false,
+  touchSize: 1, crossColor: 'white', crossSize: 1, autoFire: false, aimToggle: false, autoSprint: false, reduceFlash: false, mono: false, bigText: false, hudContrast: false };
+const LS_RANGE = G.SETTINGS_RANGE = { sens: [0.25, 3], adsSens: [0.3, 1.2], pitch: [40, 89], botDiff: [0, 2], quality: [-1, 2], fov: [60, 95], shake: [0, 1], master: [0, 1], music: [0, 1], sfx: [0, 1], hudScale: [0.75, 1.3], colorblind: [0, 3], touchSize: [0.8, 1.3], crossSize: [0.6, 1.8] };
 G.settings = (function () { const s = Object.assign({}, LS_DEF); try { const j = JSON.parse(localStorage.getItem('sf_look') || '{}'); for (const k in LS_DEF) { if (typeof j[k] !== typeof LS_DEF[k]) continue; s[k] = j[k]; const R = LS_RANGE[k]; if (R && typeof s[k] === 'number') s[k] = Math.min(R[1], Math.max(R[0], s[k])); } } catch (e) { } return s; })();
 /* haptics: short vibrations on supported phones (Android Chrome); silently ignored elsewhere or when turned off */
 G.haptic = function (pattern) { try { if (G.settings.haptics && G.touchOn && navigator.vibrate) navigator.vibrate(pattern); } catch (e) { } };
 UI.saveSettings = function () { try { localStorage.setItem('sf_look', JSON.stringify(G.settings)); } catch (e) { } };
 const pct = v => Math.round(v * 100) + '%';
-const FMT = { sens: v => v.toFixed(2) + 'x', adsSens: v => v.toFixed(2) + 'x', pitch: v => v + '\u00b0', fov: v => v + '\u00b0', shake: pct, master: pct, music: pct, sfx: pct, hudScale: pct };
+const FMT = { crossSize: v => Math.round(v * 100) + '%', sens: v => v.toFixed(2) + 'x', adsSens: v => v.toFixed(2) + 'x', pitch: v => v + '\u00b0', fov: v => v + '\u00b0', shake: pct, master: pct, music: pct, sfx: pct, hudScale: pct };
 UI.refreshSettings = function () { const S = G.settings; document.querySelectorAll('.lookset').forEach(h => { h.querySelectorAll('input,select').forEach(i => { const k = i.dataset.k; if (i.type === 'checkbox') i.checked = !!S[k]; else i.value = S[k]; const v = h.querySelector('[data-v=' + k + ']'); if (v && FMT[k]) v.textContent = FMT[k](S[k]); }); }); };
 /* v5: settings grouped into tabs; every row is data-driven so the lobby and pause menus share one definition */
 const ROWS = [
-  ['CONTROLS', [['range', 'sens', 'LOOK SENSITIVITY', 0.25, 3, 0.05], ['range', 'adsSens', 'AIM-DOWN-SIGHTS SENSITIVITY', 0.3, 1.2, 0.05], ['range', 'pitch', 'LOOK UP/DOWN LIMIT', 40, 89, 1], ['check', 'invertY', 'Invert Y (push up to look down)'], ['check', 'crouchToggle', 'Crouch is a toggle (off = hold V)']]],
+  ['CONTROLS', [['range', 'sens', 'LOOK SENSITIVITY', 0.25, 3, 0.05], ['range', 'adsSens', 'AIM-DOWN-SIGHTS SENSITIVITY', 0.3, 1.2, 0.05], ['range', 'pitch', 'LOOK UP/DOWN LIMIT', 40, 89, 1], ['check', 'invertY', 'Invert Y (push up to look down)'], ['check', 'crouchToggle', 'Crouch is a toggle (off = hold V)'], ['check', 'aimToggle', 'Aim is a toggle (click right mouse once to aim)'], ['check', 'autoSprint', 'Auto-sprint when moving'], ['check', 'autoFire', 'Touch: auto-fire when the crosshair is on an enemy']]],
   ['GRAPHICS', [['select', 'quality', 'GRAPHICS PRESET', [[-1, 'Auto (adapts to your device)'], [0, 'Low — phones & older laptops'], [1, 'Medium'], [2, 'High']]], ['range', 'fov', 'FIELD OF VIEW', 60, 95, 1], ['range', 'shake', 'CAMERA SHAKE', 0, 1, 0.05], ['check', 'fps', 'Show FPS counter']]],
   ['AUDIO', [['range', 'master', 'MASTER VOLUME', 0, 1, 0.05], ['range', 'music', 'LOBBY MUSIC', 0, 1, 0.05], ['range', 'sfx', 'SOUND EFFECTS', 0, 1, 0.05]]],
-  ['HUD', [['range', 'hudScale', 'HUD SIZE', 0.75, 1.3, 0.05], ['check', 'keyHints', 'Show key hints'], ['check', 'dmgNums', 'Show damage numbers'], ['check', 'haptics', 'Vibration on phones (hits, damage, building)']]],
+  ['HUD', [['range', 'hudScale', 'HUD SIZE', 0.75, 1.3, 0.05], ['select', 'touchSize', 'TOUCH BUTTON SIZE', [[0.85, 'Small'], [1, 'Normal'], [1.15, 'Large'], [1.3, 'Extra large']]], ['select', 'crossColor', 'CROSSHAIR COLOUR', [['white', 'White'], ['green', 'Green'], ['yellow', 'Yellow'], ['cyan', 'Cyan'], ['magenta', 'Magenta']]], ['range', 'crossSize', 'CROSSHAIR SIZE', 0.6, 1.8, 0.1], ['check', 'keyHints', 'Show key hints'], ['check', 'dmgNums', 'Show damage numbers'], ['check', 'haptics', 'Vibration on phones (hits, damage, building)']]],
   ['GAME', [['select', 'botDiff', 'BOT DIFFICULTY', [[0, 'Easy'], [1, 'Normal'], [2, 'Hard']]], ['select', 'tod', 'TIME OF DAY', [['random', 'Random each match'], ['midday', 'Midday'], ['morning', 'Morning'], ['golden', 'Golden Hour'], ['overcast', 'Overcast']]]]],
-  ['ACCESS', [['select', 'colorblind', 'COLOR-BLIND MODE', [[0, 'Off'], [1, 'Deuteranopia (red-green)'], [2, 'Protanopia (red-green)'], [3, 'Tritanopia (blue-yellow)']]], ['check', 'subtitles', 'Sound subtitles (captions for important sounds)'], ['check', 'cues', 'Visualize nearby sounds (gunfire, footsteps, chests)']]],
+  ['ACCESS', [['select', 'colorblind', 'COLOR-BLIND MODE', [[0, 'Off'], [1, 'Deuteranopia (red-green)'], [2, 'Protanopia (red-green)'], [3, 'Tritanopia (blue-yellow)']]], ['check', 'subtitles', 'Sound subtitles (captions for important sounds)'], ['check', 'cues', 'Visualize nearby sounds (gunfire, footsteps, chests)'], ['check', 'reduceFlash', 'Reduce flashes & shaking (lightning, hit flashes, camera shake)'], ['check', 'mono', 'Mono audio (no left/right panning)'], ['check', 'bigText', 'Larger text for messages, captions & kill feed'], ['check', 'hudContrast', 'High-contrast HUD (darker panels behind text)']]],
 ];
 G.SETTINGS_ROWS = ROWS;
-function rowHTML(r) { const [t, k, lab] = r; if (t === 'range') return '<div class="lsrow"><label>' + lab + '</label><input type="range" data-k="' + k + '" min="' + r[3] + '" max="' + r[4] + '" step="' + r[5] + '"><b data-v="' + k + '"></b></div>';
+function rowHTML(r) { const [t, k, lab] = r; if (t === 'range') return '<div class="lsrow"><label>' + lab + '</label><input type="range" aria-label="' + lab + '" data-k="' + k + '" min="' + r[3] + '" max="' + r[4] + '" step="' + r[5] + '"><b data-v="' + k + '"></b></div>';
   if (t === 'check') return '<label class="lschk"><input type="checkbox" data-k="' + k + '"> ' + lab + '</label>';
-  return '<div class="lsrow"><label>' + lab + '</label><select data-k="' + k + '"' + (typeof r[3][0][0] === 'string' ? ' data-s="1"' : '') + '>' + r[3].map(o => '<option value="' + o[0] + '">' + o[1] + '</option>').join('') + '</select></div>'; }
+  return '<div class="lsrow"><label>' + lab + '</label><select aria-label="' + lab + '" data-k="' + k + '"' + (typeof r[3][0][0] === 'string' ? ' data-s="1"' : '') + '>' + r[3].map(o => '<option value="' + o[0] + '">' + o[1] + '</option>').join('') + '</select></div>'; }
 UI.buildLookSettings = function (host) {
   if (!host) return; host.className = 'lookset';
-  host.innerHTML = '<div class="lstabs">' + ROWS.map((g, i) => '<button data-g="' + i + '"' + (i ? '' : ' class="sel"') + '>' + g[0] + '</button>').join('') + '</div>' + ROWS.map((g, i) => '<div class="lsgrp' + (i ? ' hidden' : '') + '" data-g="' + i + '">' + g[1].map(rowHTML).join('') + '</div>').join('') + '<button class="lsreset smallbtn">RESET TO DEFAULTS</button>';
-  host.querySelectorAll('.lstabs button').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); host.querySelectorAll('.lstabs button').forEach(x => x.classList.toggle('sel', x === b)); host.querySelectorAll('.lsgrp').forEach(gp => gp.classList.toggle('hidden', gp.dataset.g !== b.dataset.g)); try { G.Audio.play('click', 0.5); } catch (_) { } }));
+  host.innerHTML = '<div class="lstabs" role="tablist">' + ROWS.map((g, i) => '<button role="tab" aria-selected="' + !i + '" data-g="' + i + '"' + (i ? '' : ' class="sel"') + '>' + g[0] + '</button>').join('') + '</div>' + ROWS.map((g, i) => '<div class="lsgrp' + (i ? ' hidden' : '') + '" data-g="' + i + '">' + g[1].map(rowHTML).join('') + '</div>').join('') + '<button class="lsreset smallbtn">RESET TO DEFAULTS</button>';
+  host.querySelectorAll('.lstabs button').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); host.querySelectorAll('.lstabs button').forEach(x => { x.classList.toggle('sel', x === b); x.setAttribute('aria-selected', x === b); }); host.querySelectorAll('.lsgrp').forEach(gp => gp.classList.toggle('hidden', gp.dataset.g !== b.dataset.g)); try { G.Audio.play('click', 0.5); } catch (_) { } }));
+  // arrow keys move between settings tabs
+  host.querySelector('.lstabs').addEventListener('keydown', e => { if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return; e.preventDefault(); e.stopPropagation(); const bs = [...host.querySelectorAll('.lstabs button')]; const i = bs.indexOf(document.activeElement); const n = bs[(Math.max(0, i) + (e.key === 'ArrowRight' ? 1 : bs.length - 1)) % bs.length]; n.focus(); n.click(); });
   host.querySelector('.lsreset').addEventListener('click', e => { e.stopPropagation(); Object.assign(G.settings, LS_DEF); UI.saveSettings(); UI.refreshSettings(); UI.applySettings(); UI.toast('Settings reset to defaults', 1200); });
   host.querySelectorAll('input,select').forEach(i => { const on = () => { const k = i.dataset.k; G.settings[k] = i.type === 'checkbox' ? i.checked : i.dataset.s ? i.value : parseFloat(i.value); UI.saveSettings(); UI.refreshSettings(); UI.applySettings(k); if (G.onSettings) G.onSettings(); }; i.addEventListener('input', on); i.addEventListener('change', on); i.addEventListener('keydown', e => e.stopPropagation()); });
   UI.refreshSettings();
@@ -43,7 +46,13 @@ UI.applySettings = function (k) { const S = G.settings;
   if (!k || k === 'hudScale') document.documentElement.style.setProperty('--hudS', S.hudScale);
   if (!k || k === 'keyHints') document.body.classList.toggle('nohints', !S.keyHints);
   if (!k || k === 'fps') { const f = $('fpsBox'); if (f) f.style.display = S.fps ? 'block' : 'none'; }
-  if (!k || k === 'colorblind') { document.body.dataset.cb = S.colorblind; if (G.applyColorblind) G.applyColorblind(S.colorblind); }
+  if (!k || k === 'touchSize') { if (G.layoutTouch) G.layoutTouch(); }
+  if (!k || k === 'crossColor' || k === 'crossSize') { const cc = { white: '#ffffff', green: '#5dff6a', yellow: '#ffe14a', cyan: '#4df2ff', magenta: '#ff5af0' }; document.documentElement.style.setProperty('--xc', cc[S.crossColor] || '#fff'); document.documentElement.style.setProperty('--xs', S.crossSize); }
+  if (!k || k === 'reduceFlash') document.body.classList.toggle('calm', !!S.reduceFlash);
+  if (!k || k === 'mono') G.Audio.mono = !!S.mono;
+  if (!k || k === 'bigText') document.body.classList.toggle('bigtext', !!S.bigText);
+  if (!k || k === 'hudContrast') document.body.classList.toggle('hicon', !!S.hudContrast);
+  if (!k || k === 'colorblind') { G.cbGen = (G.cbGen || 0) + 1; document.body.dataset.cb = S.colorblind; if (G.applyColorblind) G.applyColorblind(S.colorblind); }
 };
 UI.init = function () {
   UI.buildLookSettings($('lookSetLobby')); UI.buildLookSettings($('lookSetPause')); UI.applySettings();
@@ -56,7 +65,10 @@ UI.init = function () {
   G.SKIN_COLORS.forEach((c, i) => { const d = document.createElement('div'); d.className = 'sw'; d.style.background = '#' + c.toString(16).padStart(6, '0'); d.onclick = () => { UI.skinColor = c; [...sw.children].forEach(x => x.classList.remove('sel')); d.classList.add('sel'); G.Audio.init(); G.Audio.play('click'); pvr(); }; sw.appendChild(d); });
   const pr = $('pickRow'); G.PICKAXES.forEach(px => { const d = document.createElement('div'); d.className = 'pk' + (px.id === UI.pick ? ' sel' : ''); d.dataset.id = px.id; const url = G.itemIconURL({ type: 'pickaxe', pick: px.id }); d.innerHTML = (url ? '<img src="' + url + '">' : '') + '<span>' + px.name + '</span>'; d.onclick = () => { UI.pick = px.id; if (G.pvRefresh) G.pvRefresh(); try { localStorage.setItem('sf_pick', px.id); } catch (e) { } [...pr.children].forEach(x => x.classList.toggle('sel', x === d)); G.Audio.init(); G.Audio.play('click'); }; pr.appendChild(d); });
   UI.refreshLevel();
-  const hb = $('hotbar'); for (let i = 0; i < 6; i++) { const d = document.createElement('div'); d.className = 'slot empty'; d.innerHTML = '<span class="k">' + (i + 1) + '</span>'; d.onclick = () => { if (G.player) G.selectSlot(G.player, i); }; hb.appendChild(d); }
+  const hb = $('hotbar'); for (let i = 0; i < 6; i++) { const d = document.createElement('div'); d.className = 'slot empty'; d.setAttribute('role', 'button'); d.setAttribute('aria-label', 'Hotbar slot ' + (i + 1)); d.innerHTML = '<span class="k">' + (i + 1) + '</span>'; d.onclick = () => { if (d._lp) { d._lp = false; return; } if (G.player) G.selectSlot(G.player, i); };
+    // long-press a slot (touch or mouse) to drop that item
+    let lpT = 0; d.addEventListener('pointerdown', () => { clearTimeout(lpT); lpT = setTimeout(() => { const p = G.player; if (!p || i < 1 || !p.inv[i]) return; d._lp = true; G.selectSlot(p, i); if (G.dropSelected(p) && navigator.vibrate && G.settings.haptics) navigator.vibrate(30); }, 600); });
+    for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) d.addEventListener(ev, () => clearTimeout(lpT)); hb.appendChild(d); }
   const bb = $('buildbar'); bb.innerHTML = ['wall|Q', 'floor|F', 'ramp|Z', 'roof|C'].map(s => { const [n, k] = s.split('|'); return '<div class="bslot" data-t="' + n + '"><b>' + k + '</b><span>' + n.toUpperCase() + '</span></div>'; }).join('') + ['wood', 'stone', 'metal'].map(m => '<div class="bmat" data-m="' + m + '"><b>0</b><span>' + m.toUpperCase() + ' (G)</span></div>').join('');
   const mb = $('matsBox'); mb.innerHTML = ['wood', 'stone', 'metal'].map(m => '<div class="mat" data-m="' + m + '" style="border-color:' + G.MATS[m].css + '">' + G.MATS[m].name + ' <b>0</b></div>').join('');
   // hooks
@@ -94,18 +106,26 @@ UI.init = function () {
 };
 UI.refreshLevel = function () { const l = G.levelFromXp(G.loadXp()); $('lvlNum').textContent = l.level; $('lvlTxt').textContent = l.into + ' / ' + l.need + ' XP'; $('lvlFill').style.width = (l.into / l.need * 100) + '%'; };
 const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
-UI.toast = function (t, ms, small) { const e = $('toast'); e.textContent = t; e.style.fontSize = small ? '20px' : '30px'; e.style.top = small ? '20%' : '16%'; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), ms || 2200); };
+function pop(id) { const e = $(id); if (!e) return; e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); }
+UI.toast = function (t, ms, small) { if (small) { const st = $('toastStack'); if (st) { for (const c of st.children) if (c.textContent === t) { c.remove(); } const d = document.createElement('div'); d.textContent = t; st.appendChild(d); while (st.children.length > 3) st.firstChild.remove(); setTimeout(() => { d.classList.add('out'); setTimeout(() => d.remove(), 300); }, ms || 1600); return; } } if (!small && G.caption && t) G.caption(String(t).replace(/<[^>]+>/g, '')); const e = $('toast'); e.textContent = t; e.style.fontSize = small ? '20px' : '30px'; e.style.top = small ? '20%' : '16%'; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), ms || 2200); };
 function setHTML(el, key, html) { if (sigs[key] !== html) { sigs[key] = html; el.innerHTML = html; } }
 const mmss = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 
 UI.update = function (dt) {
   const p = G.view || G.player; if (!p) return;
-  $('aliveN').textContent = G.aliveCount(); $('killN').textContent = G.player.kills;
+  { const al = G.aliveCount(), kn = G.player.kills; if (UI._al !== al) { if (UI._al !== undefined) { pop('aliveP'); if (al < UI._al && G.player.alive && [25, 10, 5, 3, 2].includes(al)) { UI.toast(al === 2 ? 'FINAL TWO!' : al + ' PLAYERS LEFT', 1800); G.Audio.play('beep', 0.7); } } UI._al = al; $('aliveN').textContent = al; } if (UI._kn !== kn) { if (UI._kn !== undefined && kn > UI._kn) pop('killP'); UI._kn = kn; $('killN').textContent = kn; } }
+  { const tr = UI._trail || (UI._trail = { hp: 100, sh: 0 }); for (const [k, v, id] of [['hp', Math.max(0, p.hp), 'hpGhost'], ['sh', p.shield, 'shGhost']]) { if (v >= tr[k]) tr[k] = v; else tr[k] = Math.max(v, tr[k] - dt * (G.time - (p.lastHitT || 0) > 0.6 ? 60 : 0)); const g = $(id); if (g) g.style.width = Math.min(100, tr[k]) + '%'; }
+    const healing = p.action && p.action.type === 'heal'; $('bars').classList.toggle('healing', !!healing || !!p.camp); }
+  { const S2 = G.storm; const urgent = S2 && S2.stage !== 'done' && (S2.stage === 'shrink' || S2.left <= 10); $('stormBox').classList.toggle('urgent', !!urgent); }
+  { const sb = $('specBanner'), v = G.view; const on = v && v !== G.player && !G.player.alive && v.alive; const txt = on ? 'SPECTATING <b>' + v.name.replace(/[<>&]/g, '') + '</b> · ' + v.kills + ' elims · ' + (G.touchOn ? 'tap' : 'click') + ' for next' : ''; setHTML(sb, 'spec', txt); sb.style.display = on ? 'block' : 'none'; }
+  { const ab = $('altBox'); let txt = ''; if (p === G.player && p.alive && (p.state === 'freefall' || p.state === 'glide')) { const gy = G.World.heightAt(p.x, p.z); txt = Math.max(0, Math.round(p.y - Math.max(gy, G.WATER_Y))) + 'm' + (p.state === 'freefall' ? ' · ' + Math.round(-p.vy * 3.6) + ' km/h' : ''); }
+    else if (p === G.player && p.vehicle && p.alive) txt = Math.round(Math.abs(p.vehicle.speed || 0) * 3.6) + ' km/h';
+    else if (p === G.player && p.state === 'bus' && G.bus && G.bus.active) txt = 'BUS LEAVES THE ISLAND IN ' + Math.max(0, Math.ceil(G.bus.dur - G.bus.t)) + 's'; setHTML(ab, 'alt', txt); }
   $('hpBar').style.width = Math.max(0, p.hp) + '%'; $('shBar').style.width = p.shield + '%'; $('hpTxt').textContent = Math.ceil(p.hp); $('shTxt').textContent = Math.ceil(p.shield);
   // hotbar
   const slots = $('hotbar').children;
   for (let i = 0; i < 6; i++) {
-    const s = p.inv[i], el = slots[i]; let sig = i + '|' + (p.sel === i && !p.buildMode ? 1 : 0) + '|' + (s ? (s.type + (s.w || s.id || '') + (s.rarity === undefined ? '' : s.rarity) + (s.mag === undefined ? '' : s.mag) + (s.n || '')) : '-');
+    const s = p.inv[i], el = slots[i]; let sig = (G.cbGen || 0) + '|' + i + '|' + (p.sel === i && !p.buildMode ? 1 : 0) + '|' + (s ? (s.type + (s.w || s.id || '') + (s.rarity === undefined ? '' : s.rarity) + (s.mag === undefined ? '' : s.mag) + (s.n || '')) : '-');
     if (sigs['s' + i] === sig) continue; sigs['s' + i] = sig; el.className = 'slot' + (s ? '' : ' empty') + (p.sel === i && !p.buildMode ? ' sel' : '');
     let inner = '<span class="k">' + (i + 1) + '</span>';
     if (s) { let col = '#fff', nm = '', c = '';
@@ -118,12 +138,15 @@ UI.update = function (dt) {
   const bb = $('buildbar'), hbx = $('hotbar'); const bm = !!p.buildMode; bb.classList.toggle('hidden', !bm || !!G.touchOn); hbx.classList.toggle('hidden', bm && !G.touchOn);
   $('cross').classList.toggle('build', bm);
   if (bm) { for (const el of bb.querySelectorAll('.bslot')) el.classList.toggle('sel', el.dataset.t === (p.buildType === 'floor' || p.buildType === 'roof' || p.buildType === 'ramp' || p.buildType === 'wall' ? p.buildType : 'wall')); for (const el of bb.querySelectorAll('.bmat')) { const m = el.dataset.m; el.classList.toggle('sel', p.buildMat === m); el.firstChild.textContent = p.mats[m]; el.style.borderColor = p.buildMat === m ? '' : ''; } }
-  for (const el of $('matsBox').children) { const m = el.dataset.m; el.lastElementChild.textContent = p.mats[m]; el.classList.toggle('sel', bm && p.buildMat === m); }
+  for (const el of $('matsBox').children) { const m = el.dataset.m, nv = p.mats[m], ov = +el.dataset.last; if (!isNaN(ov) && nv > ov) { el.classList.remove('gain'); void el.offsetWidth; el.classList.add('gain'); } el.dataset.last = nv; el.lastElementChild.textContent = nv; el.classList.toggle('sel', bm && p.buildMat === m); }
   // ammo
   const it = p.inv[p.sel]; let main = '', res = '';
   if (!p.buildMode && it && it.type === 'weapon') { const W = G.WEAPONS[it.w]; main = it.mag + ' <small>/ ' + p.ammo[W.ammo] + '</small>'; res = G.RARITY[it.rarity].name + ' ' + W.name + (p.reloading > 0 ? ' — RELOADING' : ''); $('ammoRes').style.color = G.RARITY[it.rarity].color; }
   else if (it && it.type === 'heal' && !p.buildMode) { main = it.n; res = G.HEALS[it.id].name; $('ammoRes').style.color = G.HEALS[it.id].color; }
   else if (it && it.type === 'gadget' && !p.buildMode) { main = it.n; res = G.GADGETS[it.id].name + (it.id === 'tnt' ? ' — LMB to throw' : ' — LMB to place'); $('ammoRes').style.color = G.GADGETS[it.id].color; } else { $('ammoRes').style.color = '#fff'; res = p.buildMode ? 'Building — ' + p.buildType.toUpperCase() + ' (' + G.MATS[p.buildMat].name + ')' : ''; }
+  { const am = $('ammoMain'), wpn = !p.buildMode && it && it.type === 'weapon'; const Wm = wpn && G.WEAPONS[it.w]; am.classList.toggle('low', !!wpn && it.mag > 0 && it.mag <= Math.ceil(Wm.mag * 0.25)); am.classList.toggle('empty', !!wpn && it.mag <= 0 && p.reloading <= 0); if (wpn && it.mag <= 0 && p.ammo[Wm.ammo] <= 0) res = 'OUT OF AMMO — find ' + G.AMMO[Wm.ammo].name; }
+  $('hpTxt').classList.toggle('crit', p.hp > 0 && p.hp <= 25);
+  { const key = p.sel + '|' + (it ? (it.w || it.id || it.type) + (it.rarity || 0) : '-'); if (p === G.player && UI._swapK !== key && !p.buildMode) { const first = UI._swapK === undefined; UI._swapK = key; const sn = $('swapName'); if (!first && it && it.type !== 'pickaxe') { sn.textContent = it.type === 'weapon' ? G.RARITY[it.rarity].name + ' ' + G.WEAPONS[it.w].name : it.type === 'heal' ? G.HEALS[it.id].name : G.GADGETS[it.id].name; sn.style.color = it.type === 'weapon' ? G.RARITY[it.rarity].color : '#fff'; sn.classList.add('on'); clearTimeout(UI._swapT); UI._swapT = setTimeout(() => sn.classList.remove('on'), 900); } } }
   setHTML($('ammoMain'), 'am', main); setHTML($('ammoRes'), 'ar', res);
   setHTML($('ammoAll'), 'aa', Object.keys(G.AMMO).map(t => '<span style="color:' + G.AMMO[t].color + '">' + G.AMMO[t].name.replace(' Bullets', '') + ' ' + p.ammo[t] + '</span>').join('<br>'));
   // action progress
@@ -146,6 +169,7 @@ UI.update = function (dt) {
   // low health: pulsing red vignette + heartbeat
   { const bf = $('buffs'), lg = p.lowGravT > G.time ? Math.ceil(p.lowGravT - G.time) : 0; const txt = lg ? 'LOW GRAVITY ' + lg + 's' : ''; if (bf.textContent !== txt) { bf.textContent = txt; bf.style.display = txt ? 'block' : 'none'; } }
   { const low = p === G.player && p.alive && p.hp < 30 && p.state === 'ground'; $('lowHp').classList.toggle('on', low); if (low) { UI._hb = (UI._hb || 0) - dt; if (UI._hb <= 0) { UI._hb = 0.55 + p.hp / 40; G.Audio.play('heartbeat', 0.8); } } }
+  { const rr = $('reloadRing'); const on = p === G.player && p.reloading > 0 && p.reloadDur; rr.style.display = on ? 'block' : 'none'; if (on) rr.style.setProperty('--p', ((1 - p.reloading / p.reloadDur) * 100).toFixed(0)); }
   $('scope').classList.toggle('on', !!G.scoped); $('hideTag').style.display = p.hidden ? 'block' : 'none'; $('campTag').style.display = p.camp ? 'block' : 'none';
   $('cross').style.display = G.scoped || (G.view && G.view !== G.player) || p.state === 'bus' ? 'none' : 'block';
 };
@@ -165,7 +189,8 @@ UI.drawCompass = function () {
 };
 UI.drawMini = function () {
   const p = G.view || G.player; if (!p) return; const cv = $('mini'), c = cv.getContext('2d'), S = cv.width; const src = G.World.mapCanvas; if (!src) return;
-  const span = 360, k = S / span; c.save(); c.clearRect(0, 0, S, S); c.fillStyle = '#1b6a9a'; c.fillRect(0, 0, S, S);
+  const want = (p.state === 'bus' || p.state === 'freefall' || p.state === 'glide') ? 720 : p.vehicle ? 540 : 360; UI._span = UI._span ? UI._span + (want - UI._span) * 0.08 : want; // zoom out while in the air or driving
+  const span = Math.round(UI._span), k = S / span; c.save(); c.clearRect(0, 0, S, S); c.fillStyle = '#1b6a9a'; c.fillRect(0, 0, S, S);
   const sc = 512 / G.MAPSZ; const sx = (p.x + G.HALF) * sc - span * sc / 2, sz = (p.z + G.HALF) * sc - span * sc / 2; c.imageSmoothingEnabled = true;
   c.drawImage(src, sx, sz, span * sc, span * sc, 0, 0, S, S);
   const wx = x => (x - p.x) * k + S / 2, wz = z => (z - p.z) * k + S / 2;
@@ -227,7 +252,7 @@ UI.showEnd = function (win, pl, byName, canSpec) {
     const fill = $('xpFill'); setTimeout(() => { if (xr.levelUp) { fill.style.width = '100%'; setTimeout(() => { fill.style.transition = 'none'; fill.style.width = '0%'; requestAnimationFrame(() => { fill.style.transition = 'width .9s'; fill.style.width = endW + '%'; }); }, 1000); } else fill.style.width = endW + '%'; }, 250);
     if (xr.levelUp) { const bd = $('lvlBadge'); $('lvlBadgeNum').textContent = xr.la.level; bd.classList.remove('hidden'); bd.style.animation = 'none'; void bd.offsetWidth; bd.style.animation = ''; setTimeout(() => G.Audio.play('levelup'), 600); }
     UI.refreshLevel(); }
-  G.Audio.play(win ? 'fanfare' : 'defeat'); G.Audio.stopLoops();
+  G.Audio.play(win ? 'fanfare' : 'defeat'); G.Audio.stopLoops(); if (G.wakeLock) G.wakeLock(false);
 };
 UI.hideEnd = function () { $('end').classList.add('hidden'); };
 })();

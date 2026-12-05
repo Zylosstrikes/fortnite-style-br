@@ -97,7 +97,7 @@ W5.update2 = function (dt, cam, p, q, t, playing) {
       if (d < 420) { const arr = bolt.geometry.attributes.position; let x = bx, z = bz; for (let i = 0; i < 14; i++) { arr.setXYZ(i, x, 260 - i * 20, z); x += G.rand(-6, 6); z += G.rand(-6, 6); } arr.needsUpdate = true; bolt.visible = true; boltT = 0.16; if (d < 140 || inStorm) flashT = 0.12;
         setTimeout(() => G.Audio.at('thunder', bx, 20, bz, G.clamp(1.4 - d / 400, 0.25, 1)), Math.min(2500, d / 340 * 1000)); G.hook('soundcue', 'Thunder', bx, bz); } } }
   if (boltT > 0) { boltT -= dt; bolt.material.opacity = Math.max(0, boltT / 0.16); if (boltT <= 0) bolt.visible = false; }
-  if (G.hemi && W5.hemiBase) { if (flashT > 0) { flashT -= dt; G.hemi.intensity = W5.hemiBase + 0.9 * Math.max(0, flashT / 0.12); } else G.hemi.intensity = W5.hemiBase; }
+  if (G.hemi && W5.hemiBase) { if (flashT > 0) { flashT -= dt; G.hemi.intensity = W5.hemiBase + (G.settings && G.settings.reduceFlash ? 0.15 : 0.9) * Math.max(0, flashT / 0.12); } else G.hemi.intensity = W5.hemiBase; }
   // ambience beds: storm rumble near the wall, water at the shore, insects at golden hour
   ambT -= dt; if (ambT <= 0) { ambT = 0.5; let w = 0; for (let k = 0; k < 8; k++) { const a = k * 0.785, h = G.World.heightAt(p.x + Math.cos(a) * 18, p.z + Math.sin(a) * 18); if (h < G.WATER_Y) w++; } shoreLvl = p.state === 'ground' ? w / 8 : 0; }
   const A = G.Audio; if (A.ctx && playing) { const ls = A.loop('storm'), lw = A.loop('water'), li = A.loop('insects'); if (ls) ls.set(S && S.r < 600 ? (inStorm ? 1 : G.clamp(1 - wallD / 70, 0, 1) * 0.8) : 0, dt); if (lw) lw.set(shoreLvl, dt); if (li) li.set(W5.tod && W5.tod.insects && p.state === 'ground' && !inStorm ? 1 : 0, dt); }

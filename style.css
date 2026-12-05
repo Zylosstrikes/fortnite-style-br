@@ -485,3 +485,40 @@ body.nohints #ctrlPill, body.nohints #keyHints { display: none !important; }
 #end { overflow-y: auto; } #endExtra .exQ { max-height: 132px; overflow-y: auto; }
 @media (max-height: 700px) { #endExtra .exQ { max-height: 70px; } }
 #end { align-items: safe center; }
+
+/* ---- Update 5 batch 6: HUD, mobile, accessibility ---- */
+.bar u { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(255,255,255,.75); width: 0; }
+.bar i { position: relative; }
+#bars.healing .bar.hp { box-shadow: 0 0 10px #6dff7a; } #bars.healing .bar.sh { box-shadow: 0 0 8px #6fd0ff; }
+.pill.pop { animation: pillPop .35s ease; } @keyframes pillPop { 40% { transform: scale(1.25); filter: brightness(1.6); } }
+#stormBox.urgent { background: rgba(140,20,60,.88); border-color: #ff7ab0; animation: stUrg 1s ease-in-out infinite; } @keyframes stUrg { 50% { box-shadow: 0 0 14px #ff5aa0; } }
+#toastStack { position: absolute; left: 50%; top: 24%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; }
+#toastStack div { font: 700 17px system-ui, sans-serif; color: #fff; text-shadow: 0 2px 3px #000b; background: #0005; padding: 2px 12px; border-radius: 6px; white-space: nowrap; animation: subIn .2s ease; transition: opacity .3s; }
+#toastStack div.out { opacity: 0; }
+#specBanner { position: absolute; left: 50%; bottom: 24%; transform: translateX(-50%); background: #000b; color: #fff; padding: 6px 16px; border-radius: 18px; font: 600 14px system-ui, sans-serif; pointer-events: none; }
+#specBanner b { color: #ffd23a; }
+#altBox { position: absolute; right: 18%; top: 50%; transform: translateY(-50%); color: #fff; font: 900 18px system-ui, sans-serif; text-shadow: 0 2px 4px #000; pointer-events: none; }
+#altBox:empty { display: none; }
+body.touch #altBox { right: auto; left: 50%; top: 30%; transform: translateX(-50%); font-size: 14px; }
+#reloadRing { position: absolute; left: 50%; top: 50%; width: 38px; height: 38px; margin: -19px 0 0 -19px; border-radius: 50%; pointer-events: none; background: conic-gradient(#fff calc(var(--p) * 1%), #fff3 0); -webkit-mask: radial-gradient(circle, transparent 15px, #000 16px); mask: radial-gradient(circle, transparent 15px, #000 16px); opacity: .85; }
+#cross i { background: var(--xc, #fff); }
+#cross { transform: scale(var(--xs, 1)); }
+#cross.sg::before { border-color: var(--xc, #fff); } #cross.dot::before, #cross.sg::after { background: var(--xc, #fff); }
+body.calm #hurtFx { transition: opacity 1.2s; background: radial-gradient(circle, transparent 62%, rgba(255,0,0,.28) 100%); }
+:focus-visible { outline: 3px solid #ffd23a !important; outline-offset: 2px; }
+@media (max-width: 560px) { #toastStack { top: 30%; } #toastStack div { font-size: 14px; } }
+#subs div.ann { color: #ffe68a; }
+#cross.foe i { background: #ff3b3b !important; } #cross.foe.sg::before { border-color: #ff3b3b; }
+#mapLegend { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; max-width: 720px; margin: 6px auto 0; font: 600 12px system-ui, sans-serif; color: #e8f6ff; }
+#mapLegend span { display: inline-flex; align-items: center; gap: 5px; } #mapLegend i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+body.touch #mapLegend { font-size: 10px; gap: 2px 8px; }
+#pauseStats { display: flex; gap: 14px; justify-content: center; margin: 4px 0 10px; font: 700 14px system-ui, sans-serif; } #pauseStats b { display: block; font: 900 22px Impact, sans-serif; color: #ffd23a; }
+#ammoMain.low { color: #ffb347; } #ammoMain.empty { color: #ff4a4a; animation: stUrg 0.8s infinite; }
+#hpTxt.crit { color: #ff6a6a; }
+#swapName { position: absolute; left: 50%; bottom: 28%; transform: translateX(-50%); font: 900 20px system-ui, sans-serif; text-shadow: 0 2px 4px #000; pointer-events: none; opacity: 0; transition: opacity .4s; white-space: nowrap; }
+#swapName.on { opacity: 1; transition: none; }
+body.touch #swapName { bottom: 44%; font-size: 15px; }
+#matsBox > .gain { animation: matGain .45s ease; } @keyframes matGain { 35% { transform: translateX(6px) scale(1.08); filter: brightness(1.5); } }
+body.bigtext #toastStack div { font-size: 22px; } body.bigtext #subs div { font-size: 19px; } body.bigtext #killfeed { font-size: 16px; } body.bigtext #toast { font-size: 36px; } body.bigtext #prompt { font-size: 20px; }
+body.hicon #ammoBox, body.hicon #matsBox, body.hicon #killfeed, body.hicon #counters .pill, body.hicon #zoneDist, body.hicon #compass { background: rgba(0,0,0,.82) !important; border-radius: 4px; }
+body.hicon .bar { background: #000; border-color: #fff; } body.hicon #toastStack div, body.hicon #subs div { background: #000e; }
