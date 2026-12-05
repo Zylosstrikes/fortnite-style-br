@@ -35,8 +35,12 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 @keyframes kfin{from{transform:translateX(40px);opacity:0}}
 #cross{position:absolute;left:50%;top:50%;width:0;height:0}
 #cross i{position:absolute;background:#fff;box-shadow:0 0 2px #000}
-#cross i:nth-child(1){left:-1px;top:-14px;width:2px;height:8px}#cross i:nth-child(2){left:-1px;top:6px;width:2px;height:8px}
-#cross i:nth-child(3){top:-1px;left:-14px;height:2px;width:8px}#cross i:nth-child(4){top:-1px;left:6px;height:2px;width:8px}
+#cross{--g:6px}
+#cross i:nth-child(1){left:-1px;top:calc(-8px - var(--g));width:2px;height:8px}#cross i:nth-child(2){left:-1px;top:var(--g);width:2px;height:8px}
+#cross i:nth-child(3){top:-1px;left:calc(-8px - var(--g));height:2px;width:8px}#cross i:nth-child(4){top:-1px;left:var(--g);height:2px;width:8px}
+#cross i{transition:top .06s,left .06s}
+#cross.sg i{display:none}#cross.sg::before{content:'';position:absolute;left:calc(-1 * var(--g) - 2px);top:calc(-1 * var(--g) - 2px);width:calc(2 * var(--g));height:calc(2 * var(--g));border:2px solid #fff;border-radius:50%;box-shadow:0 0 2px #000,inset 0 0 2px #000}
+#cross.dot i{display:none}#cross.dot::before,#cross.sg::after{content:'';position:absolute;left:-2px;top:-2px;width:4px;height:4px;border-radius:50%;background:#fff;box-shadow:0 0 2px #000}
 #cross.build i{background:#4de3ff}
 #hitmark{position:absolute;left:50%;top:50%;width:30px;height:30px;margin:-15px 0 0 -15px;opacity:0;transition:opacity .25s}
 #hitmark::before,#hitmark::after{content:'';position:absolute;left:14px;top:-4px;width:3px;height:38px;background:#fff;transform:rotate(45deg)}
@@ -400,3 +404,24 @@ body.touch #ctrlPill{display:none}
 #notesBody{flex:1;overflow-y:auto;font-family:Arial,sans-serif;font-size:13px;line-height:1.45;padding-right:6px;-webkit-overflow-scrolling:touch;touch-action:pan-y}
 #notesBody h4{margin:10px 0 4px;font-family:Impact,sans-serif;letter-spacing:2px;color:#ffd23a;font-size:17px;font-weight:normal}
 #notesBody ol{margin:0;padding-left:38px}#notesBody li{margin:2px 0}#notesBody li::marker{color:#8fd0ff;font-weight:bold}
+/* v5 combat feedback */
+#hitmark.kill::before,#hitmark.kill::after{background:#ff2a2a;width:4px;height:46px;top:-8px}#hitmark.kill{transform:scale(1.15)}
+#hitmark.head::before,#hitmark.head::after{background:#ffd23a}
+#hitmark.shield{box-shadow:0 0 0 3px rgba(110,198,255,.85);border-radius:50%}
+.dn.sh{color:#7fd4ff}.dn.big{font-size:32px}.dn.head{color:#ffdd33;font-size:30px}
+.dn{animation:dn 1s cubic-bezier(.2,.8,.3,1) forwards}
+@keyframes dn{0%{transform:translate(-50%,-50%) scale(1.5)}15%{transform:translate(-50%,-60%) scale(1)}100%{transform:translate(-50%,-170%) scale(.9);opacity:0}}
+#dmgDir{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none}
+.ddir{position:absolute;left:-60px;top:-130px;width:120px;height:260px;animation:ddir 1.1s forwards;transform-origin:60px 130px}
+.ddir::before{content:'';position:absolute;left:20px;top:0;width:80px;height:26px;border-top:7px solid rgba(255,40,40,.9);border-radius:50%/100% 100% 0 0;filter:drop-shadow(0 0 4px rgba(255,0,0,.8))}
+@keyframes ddir{0%{opacity:1}70%{opacity:.8}100%{opacity:0}}
+#reloadHint{position:absolute;left:50%;top:calc(50% + 34px);transform:translateX(-50%);font-family:Impact,sans-serif;font-size:18px;letter-spacing:2px;color:#ffd23a;text-shadow:0 2px 0 #000;pointer-events:none;animation:rlh 1s infinite}
+#reloadHint:empty{display:none}
+@keyframes rlh{50%{opacity:.45}}
+#ammoMain.low{color:#ff5a4a}
+#elimBanner{position:absolute;left:50%;top:22%;transform:translateX(-50%);text-align:center;pointer-events:none;opacity:0;font-family:Impact,sans-serif;text-shadow:0 3px 0 #000,0 0 12px rgba(0,0,0,.6)}
+#elimBanner small{display:block;font-size:20px;letter-spacing:4px;color:#ff5a4a}#elimBanner b{display:block;font-size:34px;color:#fff;font-weight:normal;letter-spacing:1px}#elimBanner span{font-family:Arial,sans-serif;font-size:13px;color:#ffe36a;font-weight:bold}
+#elimBanner.on{animation:eb 2.2s forwards}#elimBanner.streak small{color:#ffd23a;font-size:26px}
+@keyframes eb{0%{opacity:0;transform:translateX(-50%) scale(1.6)}10%{opacity:1;transform:translateX(-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translateX(-50%) translateY(-14px)}}
+#lowHp{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle,transparent 50%,rgba(200,0,0,.5) 100%);opacity:0}#lowHp.on{animation:lowhp 1.1s infinite}
+@keyframes lowhp{0%,100%{opacity:.25}40%{opacity:.85}}

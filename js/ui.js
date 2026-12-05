@@ -5,9 +5,11 @@ const G = window.G; const $ = id => document.getElementById(id);
 const UI = G.UI = { skinColor: G.SKIN_COLORS[5], pick: (function () { try { const p = localStorage.getItem('sf_pick'); if (G.PICKAXES.some(x => x.id === p)) return p; } catch (e) { } return 'pick'; })() };
 let toastT = 0, sigs = {};
 /* ---------- look settings (sensitivity, invert-Y, pitch limit), saved in localStorage ---------- */
-const LS_DEF = G.SETTINGS_DEF = { sens: 1, invertY: false, pitch: 80, crouchToggle: false, botDiff: 1 };
+const LS_DEF = G.SETTINGS_DEF = { sens: 1, invertY: false, pitch: 80, crouchToggle: false, botDiff: 1, haptics: true };
 const LS_RANGE = G.SETTINGS_RANGE = { sens: [0.25, 3], pitch: [40, 89], botDiff: [0, 2] };
 G.settings = (function () { const s = Object.assign({}, LS_DEF); try { const j = JSON.parse(localStorage.getItem('sf_look') || '{}'); for (const k in LS_DEF) { if (typeof j[k] !== typeof LS_DEF[k]) continue; s[k] = j[k]; const R = LS_RANGE[k]; if (R && typeof s[k] === 'number') s[k] = Math.min(R[1], Math.max(R[0], s[k])); } } catch (e) { } return s; })();
+/* haptics: short vibrations on supported phones (Android Chrome); silently ignored elsewhere or when turned off */
+G.haptic = function (pattern) { try { if (G.settings.haptics && G.touchOn && navigator.vibrate) navigator.vibrate(pattern); } catch (e) { } };
 UI.saveSettings = function () { try { localStorage.setItem('sf_look', JSON.stringify(G.settings)); } catch (e) { } };
 UI.refreshSettings = function () { const S = G.settings; document.querySelectorAll('.lookset').forEach(h => { h.querySelectorAll('input,select').forEach(i => { const k = i.dataset.k; if (i.type === 'checkbox') i.checked = !!S[k]; else i.value = S[k]; const v = h.querySelector('[data-v=' + k + ']'); if (v) v.textContent = k === 'sens' ? S.sens.toFixed(2) + 'x' : S.pitch + '\u00b0'; }); }); };
 UI.buildLookSettings = function (host) {
@@ -39,12 +41,28 @@ UI.init = function () {
   H.msg = t => UI.toast(t, 1600, true);
   H.pickup = it => UI.toast('Picked up ' + G.itemName(it), 1400, true);
   H.harvest = (m, n) => { const el = $('matsBox').querySelector('[data-m=' + m + ']'); if (el) { el.style.transform = 'skew(-8deg) scale(1.15)'; setTimeout(() => el.style.transform = 'skew(-8deg)', 120); } };
-  H.hitmarker = (head, kill) => { const h = $('hitmark'); h.className = 'on' + (head || kill ? ' head' : ''); setTimeout(() => h.className = '', 110); };
-  H.dmgnum = (t, dmg, head) => { if (!G.cam) return; const v = new THREE.Vector3(t.x, t.y + 2.0, t.z).project(G.cam); if (v.z > 1) return; const d = document.createElement('div'); d.className = 'dn' + (head ? ' head' : ''); d.textContent = dmg; d.style.left = ((v.x + 1) / 2 * innerWidth + (Math.random() - 0.5) * 30) + 'px'; d.style.top = ((1 - v.y) / 2 * innerHeight) + 'px'; $('dmgnums').appendChild(d); setTimeout(() => d.remove(), 900); };
-  H.damaged = () => { const e = $('hurtFx'); e.style.transition = 'none'; e.style.opacity = 1; requestAnimationFrame(() => { e.style.transition = 'opacity .5s'; e.style.opacity = 0; }); };
+  H.hitmarker = (head, kill, dmg, broke) => { const h = $('hitmark'); h.className = ''; void h.offsetWidth; h.className = 'on' + (kill ? ' kill' : head ? ' head' : '') + (broke ? ' shield' : ''); clearTimeout(UI._hmT); UI._hmT = setTimeout(() => h.className = '', kill ? 260 : 120); };
+  /* damage numbers: white = health, blue = shield, yellow = headshot; numbers that land within a moment on the same target stack */
+  H.dmgnum = (t, dmg, head, shield) => { if (!G.cam) return; const v = new THREE.Vector3(t.x, t.y + 2.0, t.z).project(G.cam); if (v.z > 1) return;
+    const now = performance.now(), st = t._dn; let d;
+    if (st && now - st.t < 450 && st.el.isConnected) { st.v += dmg; st.t = now; d = st.el; d.textContent = st.v; d.style.animation = 'none'; void d.offsetWidth; d.style.animation = ''; }
+    else { d = document.createElement('div'); t._dn = { el: d, v: dmg, t: now }; d.textContent = dmg; $('dmgnums').appendChild(d); setTimeout(() => d.remove(), 1000); }
+    d.className = 'dn' + (head ? ' head' : shield ? ' sh' : '') + (dmg >= 100 ? ' big' : ''); d.style.left = ((v.x + 1) / 2 * innerWidth + (Math.random() - 0.5) * 20) + 'px'; d.style.top = ((1 - v.y) / 2 * innerHeight) + 'px'; };
+  H.damaged = (att, dmg) => { const e = $('hurtFx'); e.style.transition = 'none'; e.style.opacity = Math.min(1, 0.45 + dmg / 60); requestAnimationFrame(() => { e.style.transition = 'opacity .5s'; e.style.opacity = 0; });
+    // directional damage indicator: a red arc around the crosshair pointing at the attacker
+    if (att && att !== G.player && G.player) { const p = G.player, yawTo = Math.atan2(-(att.x - p.x), -(att.z - p.z)); const rel = G.angDiff(p.yaw, yawTo); const el = document.createElement('div'); el.className = 'ddir'; el.style.transform = 'rotate(' + (-rel * 180 / Math.PI) + 'deg)'; $('dmgDir').appendChild(el); setTimeout(() => el.remove(), 1100); while ($('dmgDir').children.length > 5) $('dmgDir').firstChild.remove(); }
+    if (G.haptic) G.haptic(Math.min(60, 12 + dmg)); };
+  H.shieldbreak = (t, att) => { if (t.isPlayer) UI.toast('SHIELD BROKEN', 900, true); };
+  H.assist = v => UI.toast('ASSIST — ' + v.name, 1200, true);
+  let streakN = 0, streakT = -99;
   H.killfeed = e => {
     const d = document.createElement('div'); d.className = 'kf' + (e.you ? ' you' : '') + (e.died ? ' died' : '');
-    d.innerHTML = e.killer ? '<b>' + esc(e.killer) + '</b><em>[' + esc(e.weapon) + ']</em>' + esc(e.victim) : esc(e.victim) + '<em>[' + esc(e.weapon) + ']</em>eliminated'; const f = $('killfeed'); f.appendChild(d); while (f.children.length > 6) f.firstChild.remove(); setTimeout(() => d.remove(), 7000);
+    const wl = esc(e.weapon) + (e.head ? ' · HEADSHOT' : '') + (e.dist > 4 && e.killer ? ' · ' + e.dist + 'm' : '');
+    d.innerHTML = e.killer ? '<b>' + esc(e.killer) + '</b><em>[' + wl + ']</em>' + esc(e.victim) : esc(e.victim) + '<em>[' + esc(e.weapon) + ']</em>eliminated'; const f = $('killfeed'); f.appendChild(d); while (f.children.length > 6) f.firstChild.remove(); setTimeout(() => d.remove(), 7000);
+    if (e.you) { // centre elimination banner + streak callouts
+      const now = G.time; streakN = now - streakT < 10 ? streakN + 1 : 1; streakT = now; const names = ['', '', 'DOUBLE ELIM', 'TRIPLE ELIM', 'QUAD ELIM', 'RAMPAGE'];
+      const bn = $('elimBanner'); bn.innerHTML = '<small>' + (streakN > 1 ? names[Math.min(5, streakN)] : 'ELIMINATED') + '</small><b>' + esc(e.victim) + '</b><span>' + wl + '</span>'; bn.className = ''; void bn.offsetWidth; bn.className = 'on' + (streakN > 1 ? ' streak' : '');
+      clearTimeout(UI._ebT); UI._ebT = setTimeout(() => bn.className = '', 2200); G.Audio.play('elimconfirm', 0.9); if (G.haptic) G.haptic([30, 40, 60]); }
   };
   $('hitmark').className = '';
 };
@@ -91,6 +109,15 @@ UI.update = function (dt) {
     $('stormText').textContent = S.stage === 'wait' ? (S.phase === 0 ? 'Storm forming — closes in' : 'Storm shrinks in') : S.stage === 'shrink' ? 'Storm is closing' : 'Final storm'; $('stormTime').textContent = S.stage === 'done' ? '--' : mmss(S.left);
     const inStorm = Math.hypot(p.x - S.cx, p.z - S.cz) > S.r; $('stormFx').classList.toggle('on', inStorm && p.alive);
   }
+  // crosshair: shape per item + bloom that shows the real current spread
+  { const cr = $('cross'), W_ = it && it.type === 'weapon' ? G.WEAPONS[it.w] : null; const shape = p.buildMode ? 'build' : !W_ ? 'dot' : it.w === 'shotgun' ? 'sg' : '';
+    let gap = 6; if (W_ && G.cam) { const mv = Math.min(1, (p.speedNow || 0) / 7), sp = W_.spread * (1 + p.bloom * 1.2) * (1 + mv * 0.9) * (p.input.ads ? 0.55 : 1) * (p.slide ? 1.35 : p.crouch ? 0.75 : 1) * (p.onGround === false ? 1.5 : 1); gap = G.clamp(sp * (innerHeight / 2) / Math.tan(G.cam.fov * Math.PI / 360), 3, 70); }
+    const key = shape + '|' + Math.round(gap); if (sigs.cr !== key) { sigs.cr = key; cr.className = shape; cr.style.setProperty('--g', gap.toFixed(0) + 'px'); } }
+  // low ammo + reload / no-ammo hint under the crosshair
+  { const W_ = it && it.type === 'weapon' && !p.buildMode ? G.WEAPONS[it.w] : null, low = W_ && it.mag <= Math.max(1, Math.floor(W_.mag * 0.25)); $('ammoMain').classList.toggle('low', !!low);
+    const hint = !W_ || p !== G.player || p.reloading > 0 ? '' : it.mag === 0 && p.ammo[W_.ammo] > 0 ? (G.touchOn ? 'RELOAD' : 'RELOAD  [R]') : it.mag === 0 ? 'NO AMMO' : ''; setHTML($('reloadHint'), 'rh', hint); }
+  // low health: pulsing red vignette + heartbeat
+  { const low = p === G.player && p.alive && p.hp < 30 && p.state === 'ground'; $('lowHp').classList.toggle('on', low); if (low) { UI._hb = (UI._hb || 0) - dt; if (UI._hb <= 0) { UI._hb = 0.55 + p.hp / 40; G.Audio.play('heartbeat', 0.8); } } }
   $('scope').classList.toggle('on', !!G.scoped); $('hideTag').style.display = p.hidden ? 'block' : 'none'; $('campTag').style.display = p.camp ? 'block' : 'none';
   $('cross').style.display = G.scoped || (G.view && G.view !== G.player) || p.state === 'bus' ? 'none' : 'block';
 };

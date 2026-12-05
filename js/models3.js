@@ -233,12 +233,15 @@ G.makeCharacter = function (skin) {
       const H = HOLD[w] || HOLD.ar, GR = GRIP[w] || GRIP.ar, mk = () => G.weaponModel(w, G.RARITY[rar].hex);
       const wm = mk(); wm.scale.multiplyScalar(H.s); wm.position.set(-GR.g[0] * H.s, -GR.g[1] * H.s, -GR.g[2] * H.s); hand.add(wm); o.held = wm;
       hand.rotation.set(-GR.ax, GR.ay || 0, 0);
-      flash.position.set(wm.position.x, wm.position.y + 0.06, wm.position.z + H.mz * 1.15 * H.s); flash.scale.setScalar(H.f || 1);
+      flash.position.set(wm.position.x, wm.position.y + 0.06, wm.position.z + H.mz * 1.15 * H.s); flash.scale.setScalar(H.f || 1); o.flashS = H.f || 1;
       if (GR.f) o.fore = new T.Vector3(GR.f[0] * H.s, GR.f[1] * H.s, GR.f[2] * H.s).add(wm.position); // left-hand grip, in the hand holder space
       const w2 = mk(); w2.position.set(0, -0.02, H.z); w2.scale.multiplyScalar(H.s); w2.visible = o.lod === 2; gun.add(w2); o.held2 = w2; // far-LOD belt copy
     } else if (kind === 'gadget') { const wm = G.gadgetModel(w); hand.rotation.set(-1.8, 0, 0); wm.position.set(0, 0.02, 0); wm.scale.setScalar(1.5); hand.add(wm); o.held = wm; }
     o.hasGun = kind === 'weapon'; o.aimX = kind === 'weapon' ? (GRIP[w] || GRIP.ar).ax : 1.8;
   };
+  /* v5: hit feedback - outlines flash red for a moment when this character takes damage */
+  const hurtMat = G.outlineHurt || (G.outlineHurt = new T.ShaderMaterial({ side: T.BackSide, fog: false, uniforms: { w: { value: GG.piv ? 0.02 : 0.03 } }, vertexShader: G.outlineMat.vertexShader, fragmentShader: 'void main(){ gl_FragColor = vec4(1.0, 0.18, 0.12, 1.0); }' }));
+  o.hurtFlash = function () { for (const x of outlines) x.material = hurtMat; clearTimeout(o._hf); o._hf = setTimeout(() => { for (const x of outlines) x.material = om; }, 120); };
   o.setLOD(0); return o;
 };
 

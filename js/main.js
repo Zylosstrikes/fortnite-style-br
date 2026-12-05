@@ -137,6 +137,8 @@ document.addEventListener('pointerlockchange', () => {
   if (state.phase === 'playing' && !locked && !state.mapOpen && !state.helpOpen && !state.ended && !G.touchOn && !NOLOCK && !G.lockFailed) { state.paused = true; $('pause').classList.remove('hidden'); }
   else if (locked) { state.paused = false; $('pause').classList.add('hidden'); }
 });
+const kick = { p: 0, y: 0 }; const ADS_FOV = { ar: 58, smg: 62, pistol: 62, dual: 64, shotgun: 64, rocket: 60 };
+G.hooks.recoil = function (p, y) { pitch = G.clamp(pitch + p * 0.35, -pitchMax(), pitchMax()); yaw += y * 0.4; kick.p += p * 0.65; kick.y += y * 0.6; };   // part of the kick stays, the rest springs back
 G.hooks.land = function (a, imp) { if (a === G.view) camFX.dip = Math.min(0.5, (camFX.dip || 0) + imp * 0.025); };
 G.hooks.death = function (a, killer, wname) {
   if (!a.isPlayer) return; state.deathTime = G.time; state.killer = killer; $('busHint').style.display = 'none'; $('airHint').style.display = 'none';
@@ -446,8 +448,10 @@ function updateCamera(dt) {
     if (sprinting && !camFX.was) camFX.kick = 1; camFX.was = sprinting; camFX.kick = Math.max(0, camFX.kick - dt * 3);
     if (camFX.k > 0.01) { const k = camFX.k, sw = Math.sin(camFX.ph) * 0.035 * k; camera.position.y += (Math.abs(Math.cos(camFX.ph)) - 0.5) * 0.07 * k; camera.position.x += Math.cos(yaw) * sw; camera.position.z -= Math.sin(yaw) * sw; }
     camFX.dip = Math.max(0, (camFX.dip || 0) - dt * 1.6); camera.position.y -= Math.sin(Math.min(1, camFX.dip * 2) * Math.PI) * camFX.dip * 0.6;
-    const rc = w.recoil || 0; camera.rotation.set(pitch + (w === p ? rc * 0.6 : 0), yaw, Math.sin(camFX.ph) * 0.01 * camFX.k + (w.slideK || 0) * 0.05);
-    fovT = G.scoped ? it && G.WEAPONS[it.w].zoom : ads ? 56 : (w.state === 'freefall' ? 85 : w.input.sprint && w.speedNow > 6 ? 77 + 7 * camFX.kick : 72) + (w.slideK || 0) * 8;
+    const kd = Math.max(0, 1 - dt * 11); kick.p *= kd; kick.y *= kd; let swP = 0, swY = 0;
+    if (G.scoped) { const amp = w.crouch ? 0.0012 : 0.0035; swP = Math.sin(G.time * 1.3) * amp; swY = Math.cos(G.time * 0.9) * amp * 1.3; }   // scope sway, steadier when crouched
+    const rc = w.recoil || 0; camera.rotation.set(pitch + (w === p ? rc * 0.6 + kick.p : 0) + swP, yaw + (w === p ? kick.y : 0) + swY, Math.sin(camFX.ph) * 0.01 * camFX.k + (w.slideK || 0) * 0.05);
+    fovT = G.scoped ? it && G.WEAPONS[it.w].zoom : ads ? (ADS_FOV[it.w] || 58) : (w.state === 'freefall' ? 85 : w.input.sprint && w.speedNow > 6 ? 77 + 7 * camFX.kick : 72) + (w.slideK || 0) * 8;
     // aim point
     const dd = camDir(); const rr = G.World.raycast(camera.position.x, camera.position.y, camera.position.z, dd.x, dd.y, dd.z, 400); if (rr.hit) { aim.x = rr.x; aim.y = rr.y; aim.z = rr.z; } else { aim.x = camera.position.x + dd.x * 300; aim.y = camera.position.y + dd.y * 300; aim.z = camera.position.z + dd.z * 300; }
     // hide player model when scoped
@@ -484,7 +488,8 @@ function updatePlayer(dt) {
       else if (it && it.type === 'heal' && mouse.lEdge) G.startHeal(a);
       else if (it && it.type === 'gadget' && mouse.lEdge) G.useGadget(a, aim.x, aim.y, aim.z);
     }
-    if (mouse.lEdge && !(it && it.type === 'weapon' && mouse.l)) { }
+    // auto-reload a moment after the magazine runs dry (and the trigger is released)
+    if (it && it.type === 'weapon' && it.mag <= 0 && a.ammo[G.WEAPONS[it.w].ammo] > 0 && a.reloading <= 0 && !a.action && !mouse.l && G.time - (a.lastShotT || -9) > 0.25) G.startReload(a);
     a.placeCD -= 0; // handled in updateActor
   }
   mouse.lEdge = false; simTick++; if (fireRel) { fireRel = false; mouse.l = false; }
