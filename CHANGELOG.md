@@ -71,7 +71,7 @@
 59. Air control is about 30% stronger
 60. Jumping is blocked under a low ceiling (no more head-bonk jitter)
 61. Fall damage starts from a higher drop (about 11.5 m) and scales a little gentler
-62. No fall damage when landing in water or after a launch pad / rift launch
+62. No fall damage when landing in water or after a Bounce Pad or sky crystal launch
 63. Hard landings dip the camera
 64. Landing sounds match the surface and get louder with impact speed
 65. Footsteps change per surface: grass, sand, wood, stone, metal, snow and water
