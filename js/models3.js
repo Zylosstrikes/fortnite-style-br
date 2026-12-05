@@ -114,7 +114,7 @@ function hueShift(hex, dh, ds) { const c = new T.Color(hex); c.getHSL(_hsl); c.s
 /* random outfit for a bot: random preset, random hue/tone shift, random hair colour */
 G.randomSkin = function () {
   const oi = Math.floor(Math.random() * G.OUTFITS.length), o = G.OUTFITS[oi]; const dh = Math.random() < 0.6 ? (Math.random() - 0.5) * 0.5 : 0;
-  return { outfit: oi, tone: G.pick(G.SKIN_TONES), shirt: dh ? hueShift(o.top, dh) : o.top, acc: dh ? hueShift(o.top2, dh * 0.6) : o.top2, pants: dh ? hueShift(o.pants, -dh * 0.5) : o.pants, hairC: G.pick([0x2a1a10, 0x6a4026, 0xd8b07a, 0xff7a1a, 0xf4f4f4, 0x35e0ff, 0xff4fa8, 0x5ad65a]), pick: G.pick(G.PICKAXES).id };
+  return { outfit: oi, tone: G.pick(G.SKIN_TONES), shirt: dh ? hueShift(o.top, dh) : o.top, acc: dh ? hueShift(o.top2, dh * 0.6) : o.top2, pants: dh ? hueShift(o.pants, -dh * 0.5) : o.pants, hairC: G.pick([0x2a1a10, 0x6a4026, 0xd8b07a, 0xff7a1a, 0xf4f4f4, 0x35e0ff, 0xff4fa8, 0x5ad65a]), pick: G.pick(G.PICKAXES).id, back: Math.random() < 0.35 && G.BACKS ? G.pick(G.BACKS.slice(2)).id : 'auto' };
 };
 
 /* ================= character rig ================= */
@@ -224,6 +224,9 @@ G.makeCharacter = function (skin) {
     o.sec = {}; for (const k in GG.sec) { const d = GG.sec[k], g = new T.Group(), par = k === 'hair' ? head : hi; g.position.set(d.piv[0], d.piv[1], d.piv[2]); par.add(g);
       const me = new T.Mesh(d.geo, mat); me.castShadow = k === 'pack'; me.position.set(-d.piv[0], -d.piv[1], -d.piv[2]); g.add(me);
       const ol = new T.Mesh(d.geo, om); ol.renderOrder = -1; ol.position.copy(me.position); g.add(ol); outlines.push(ol); o.sec[k] = g; } }
+  /* v5: optional back accessory (locker BACK tab); replaces the outfit's own backpack when one is picked */
+  if (skin.back && skin.back !== 'auto' && G.makeBackAcc) { if (o.sec && o.sec.pack) o.sec.pack.visible = false; const B = skin.back === 'none' ? null : G.makeBackAcc(skin.back, skin.shirt !== undefined ? skin.shirt : O.top2);
+    if (B) { const pv = GG.sec && GG.sec.pack ? GG.sec.pack.piv : null; B.grp.scale.setScalar(0.85); B.grp.position.set(0, pv ? Math.max(1.2, pv[1]) : 1.25, pv ? Math.max(0.12, pv[2] - 0.05) : 0.2); hi.add(B.grp); o.backAcc = B; } }
   // The held item lives in a "hand" holder parented to the right forearm (so it follows every animation).
   // Its rotation cancels the forearm's aim-pose angle so the weapon points forward when aiming.
   const hand = new T.Group(); hand.position.set(0, -0.36, 0); elbows[1].add(hand); hand.rotation.x = -2.25; hand.add(flash);
@@ -233,7 +236,7 @@ G.makeCharacter = function (skin) {
     if (o.held2) o.held2.visible = lv === 2;
   };
   o.setHeld = function (kind, w, rar) {
-    const key = kind + (w || '') + (rar === undefined ? '' : rar); if (key === o.heldKey) return; o.heldKey = key;
+    const key = kind + (w || '') + (rar === undefined ? '' : rar); if (key === o.heldKey) return; o.heldKey = key; o.equipT = performance.now();
     if (o.held) { hand.remove(o.held); o.held = null; } if (o.held2) { gun.remove(o.held2); o.held2 = null; } o.fore = null;
     pick.visible = kind === 'pickaxe'; flash.position.set(0, 0, -1.2); flash.scale.setScalar(1);
     if (kind === 'weapon') {

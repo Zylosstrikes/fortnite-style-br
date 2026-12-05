@@ -16,7 +16,7 @@ W5.applyTOD = function (id) {
   const t = TOD.find(q => q.id === id) || TOD[0]; W5.tod = t; const s = G.sky && G.sky.material.uniforms; G.sunDir.set(t.dir[0], t.dir[1], t.dir[2]).normalize();
   if (s) { s.top.value.setHex(t.top); s.mid.value.setHex(t.mid); s.bot.value.setHex(t.bot); s.sdir.value.copy(G.sunDir); }
   if (G.sun) { G.sun.color.setHex(t.sun); G.sun.intensity = t.sunI; } if (G.hemi) { G.hemi.color.setHex(t.hs); G.hemi.groundColor.setHex(t.hg); G.hemi.intensity = t.hI; W5.hemiBase = t.hI; }
-  if (G.scene && G.scene.fog) { G.scene.fog.color.setHex(t.fog); G.scene.fog.far = t.fogFar || 1150; } if (G.sunDisc) { G.sunDisc.material.color.setHex(t.disc); G.sunDisc.visible = !t.nodisc; }
+  if (G.scene && G.scene.fog) { G.scene.fog.color.setHex(t.fog); G.fogK = (t.fogFar || 1150) / 1150; G.scene.fog.far = [800, 1000, 1150][G.Q ? G.Q.level : 2] * G.fogK; } if (G.sunDisc) { G.sunDisc.material.color.setHex(t.disc); G.sunDisc.visible = !t.nodisc; }
   if (lampMat) lampMat.emissiveIntensity = t.id === 'golden' || t.id === 'overcast' ? 1.1 : 0.08;
   if (G.World.waterU && G.World.waterU.sunDir) G.World.waterU.sunDir.value.copy(G.sunDir);
 };
@@ -44,7 +44,7 @@ W5.init = function (sc) {
   const poleM = new T.InstancedMesh(new T.CylinderGeometry(0.09, 0.13, 4.6, 6).translate(0, 2.3, 0), G.mat(0x3a3f4a), lp.length || 1), armM = new T.InstancedMesh(new T.BoxGeometry(0.1, 0.1, 1.1).translate(0, 4.5, -0.45), G.mat(0x3a3f4a), lp.length || 1);
   lampMat = new T.MeshLambertMaterial({ color: 0xfff2c0, emissive: 0xffd27a, emissiveIntensity: 0.1 }); const headM = new T.InstancedMesh(new T.BoxGeometry(0.42, 0.18, 0.5).translate(0, 4.42, -0.95), lampMat, lp.length || 1);
   lp.forEach((l, i) => { _p.set(l[0], l[1], l[2]); _e.set(0, l[3], 0); _q.setFromEuler(_e); _s.set(1, 1, 1); _m.compose(_p, _q, _s); poleM.setMatrixAt(i, _m); armM.setMatrixAt(i, _m); headM.setMatrixAt(i, _m); G.World.addBox({ x0: l[0] - 0.15, x1: l[0] + 0.15, z0: l[2] - 0.15, z1: l[2] + 0.15, y0: l[1], y1: l[1] + 4.6, kind: 'prop', mat: 'metal' }); });
-  for (const m of [poleM, armM, headM]) { m.castShadow = true; m.count = lp.length; scene.add(m); } W5.lamps = lp.length;
+  for (const m of [poleM, armM, headM]) { m.castShadow = true; m.count = lp.length; scene.add(m); } W5.lamps = lp.length; W5.lampMeshes = [poleM, armM, headM];
   // storm rain streaks (shown only while you are inside the storm)
   const rp = new Float32Array(400 * 6); rain = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({ color: 0xc9a8ff, transparent: true, opacity: 0.55 })); rain.geometry.setAttribute('position', new T.BufferAttribute(rp, 3)); rain.frustumCulled = false; rain.visible = false; scene.add(rain);
   for (let i = 0; i < 400; i++) { const x = G.rand(-25, 25), y = G.rand(-5, 25), z = G.rand(-25, 25); rp.set([x, y, z, x + 0.15, y + 1.4, z], i * 6); }
@@ -63,6 +63,8 @@ function makeSign(name) {
   const tex = new T.CanvasTexture(c); const board = new T.Mesh(new T.BoxGeometry(3.4, 0.85, 0.12), [wood, wood, wood, wood, new T.MeshLambertMaterial({ map: tex }), new T.MeshLambertMaterial({ map: tex })]); board.position.y = 2.75; g.add(board);
   g.traverse(o => { if (o.isMesh) o.castShadow = true; }); return g;
 }
+/* v5 perf: fewer shadow casters and rain streaks on lower quality */
+W5.onQuality = function (q) { if (W5.lampMeshes) for (const m of W5.lampMeshes) m.castShadow = q >= 2; for (const s of signs) s.traverse(o => { if (o.isMesh) o.castShadow = q >= 1; }); if (rain) rain.geometry.setDrawRange(0, q >= 2 ? 800 : 400); };
 /* ---------- pings ---------- */
 W5.ping = function (x, y, z, label) {
   if (pings.length >= 3) W5.removePing(pings[0]); const el = document.createElement('div'); el.className = 'ping3d'; el.innerHTML = '<b></b><span></span>'; document.getElementById('hud').appendChild(el);
@@ -73,10 +75,10 @@ W5.pings = pings;
 /* ---------- per-frame ---------- */
 W5.update = function (dt, cam) {
   if (!scene) return; const p = G.view || G.player; const t = G.time, playing = G.debug && G.debug.state && G.debug.state.phase === 'playing' && !G.debug.state.ended; const q = G.Q ? G.Q.level : 1;
-  // birds
-  for (let i = 0; i < birds.length; i++) { const b = birds[i]; const tn = performance.now() / 1000, a = b.ph + tn * b.sp; const x = b.cx + Math.cos(a - b.off) * b.r, z = b.cz + Math.sin(a - b.off) * b.r; const fl = Math.sin(tn * 9 + b.flap) * 0.5 + 0.6, sg = Math.sign(b.sp);
+  // birds (updated every other frame on LOW quality)
+  W5._bf = (W5._bf || 0) + 1; if (q > 0 || W5._bf % 2 === 0) for (let i = 0; i < birds.length; i++) { const b = birds[i]; const tn = performance.now() / 1000, a = b.ph + tn * b.sp; const x = b.cx + Math.cos(a - b.off) * b.r, z = b.cz + Math.sin(a - b.off) * b.r; const fl = Math.sin(tn * 9 + b.flap) * 0.5 + 0.6, sg = Math.sign(b.sp);
     _p.set(x, b.h + Math.sin(tn * 0.7 + i) * 1.5, z); _e.set(0, Math.atan2(Math.sin(a - b.off) * sg, -Math.cos(a - b.off) * sg), 0); _q.setFromEuler(_e); _s.set(1.3, fl * 1.3, 1.3); _m.compose(_p, _q, _s); birdMesh.setMatrixAt(i, _m); }
-  birdMesh.instanceMatrix.needsUpdate = true;
+  if (q > 0 || W5._bf % 2 === 0) birdMesh.instanceMatrix.needsUpdate = true;
   if (!p) return;
   // grass tufts around the viewer on grassy ground
   scatter(grass, grassPos, 320, 24, q, p); scatter(flowers, flowerPos, 90, 8, q, p); W5.update2(dt, cam, p, q, t, playing);

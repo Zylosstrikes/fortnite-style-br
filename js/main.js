@@ -30,7 +30,7 @@ function init() {
   sky.renderOrder = -10; scene.add(sky); G.sky = sky;
   sunDisc = new T.Mesh(new T.SphereGeometry(70, 12, 8), new T.MeshBasicMaterial({ color: 0xfff6c0, fog: false })); scene.add(sunDisc); G.sunDisc = sunDisc;
   G.makeBuildMaterials(); G.FX.init(scene); G.World.build(scene); if (G.W5) G.W5.init(scene);
-  { const GQ = G.Q; GQ.auto = !Q.has('noadapt'); G.shadowsOn = true; const ql = Q.has('q') ? parseInt(Q.get('q'), 10) : (detectTouch() || Math.min(innerWidth, innerHeight) < 600 ? 1 : 2); GQ.max = 2; GQ.apply(isNaN(ql) ? 1 : ql); if (Q.has('q')) GQ.auto = false; }
+  { const GQ = G.Q; GQ.auto = !Q.has('noadapt'); G.shadowsOn = true; const ql = Q.has('q') ? parseInt(Q.get('q'), 10) : (detectTouch() || Math.min(innerWidth, innerHeight) < 600 ? ((navigator.deviceMemory && navigator.deviceMemory <= 3) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) ? 0 : 1) : 2); /* v5: low-end phones start on LOW */ GQ.max = 2; GQ.apply(isNaN(ql) ? 1 : ql); if (Q.has('q')) GQ.auto = false; }
   pvInit();
   // bus
   G.bus = { mesh: G.makeBus(), active: false, x: 0, y: 220, z: 0, dx: 1, dz: 0, vx: 0, vz: 0, t: 0 }; scene.add(G.bus.mesh);
@@ -71,13 +71,13 @@ function startBus() {
 function updateBus(dt) {
   const b = G.bus; if (!b.active) { if (state.phase === 'lobby') { orbit += dt * 0.04; b.x = Math.cos(orbit * 2.2) * 330; b.z = Math.sin(orbit * 2.2) * 330; b.y = 200; b.dx = -Math.sin(orbit * 2.2); b.dz = Math.cos(orbit * 2.2); } }
   else { b.t += dt; b.x += b.vx * dt; b.z += b.vz * dt; if (b.t > b.dur) { b.active = false; for (const a of G.actors) if (a.alive && a.state === 'bus') G.jumpFromBus(a, b); b.mesh.visible = false; } }
-  b.mesh.position.set(b.x, b.y, b.z); b.mesh.rotation.y = Math.atan2(-b.dx, -b.dz); b.mesh.userData.prop.rotation.z += dt * 18;
+  b.mesh.position.set(b.x, b.y + Math.sin(G.time * 0.8) * 1.1, b.z); b.mesh.rotation.y = Math.atan2(-b.dx, -b.dz); b.mesh.rotation.z = Math.sin(G.time * 0.6) * 0.035; if (b.active && Math.random() < dt * 12) G.FX.spawn(b.x - b.dx * 7 + G.rand(-1, 1), b.y + 2 + G.rand(-1, 1), b.z - b.dz * 7 + G.rand(-1, 1), -b.dx * 3, 0.3, -b.dz * 3, 0xf4f4f4, 0.9, 1.6, -0.2); /* v5: bus bobs, sways and leaves a puffy trail */ b.mesh.userData.prop.rotation.z += dt * 18;
   if (b.active) for (const a of G.actors) if (a.alive && a.state === 'bus') { a.x = b.x; a.y = b.y; a.z = b.z; }
 }
 
 /* ================= lobby character preview (scissored viewport into the main renderer) ================= */
 const PV = { scene: null, cam: null, rig: null, yaw: 0.45, key: '', t: 0, drag: false, spin: 0 };
-function playerSkin() { const U = UI(); const sk = { outfit: U.outfit, tone: U.tone, pick: U.pick }; if (U.skinColor != null) { sk.shirt = U.skinColor; sk.acc = U.skinColor === 0xffd83a ? 0xff5a5a : 0xffffff; } return sk; }
+function playerSkin() { const U = UI(); const sk = { outfit: U.outfit, tone: U.tone, pick: U.pick, back: U.back || 'auto' }; if (U.skinColor != null) { sk.shirt = U.skinColor; sk.acc = U.skinColor === 0xffd83a ? 0xff5a5a : 0xffffff; } return sk; }
 G.playerSkin = playerSkin;
 function pvInit() {
   PV.scene = new T.Scene(); PV.cam = new T.PerspectiveCamera(30, 1.6, 0.5, 160); PV.shift = 0; PV.emote = null;
@@ -89,7 +89,7 @@ function pvInit() {
   G.pvYaw = () => PV.yaw; G.pvRig = () => PV.rig; G.pvSetYaw = y => { PV.yaw = y; PV.spin = 99; }; G.lobbyEmote = function (name) { PV.emote = { name, t: 0 }; if (G.Anim) G.Anim.lobbyPlay(name); };
 }
 function pvRefresh() {
-  const sk = playerSkin(), U = UI(), key = [sk.outfit, sk.tone, sk.shirt, sk.acc, sk.pick].join('|'); if (key === PV.key || !PV.scene) return; PV.key = key;
+  const sk = playerSkin(), U = UI(), key = [sk.outfit, sk.tone, sk.shirt, sk.acc, sk.pick, sk.back].join('|'); if (key === PV.key || !PV.scene) return; PV.key = key;
   if (PV.rig) PV.scene.remove(PV.rig.root); PV.rig = G.makeCharacter(sk); PV.rig.setHeld('pickaxe'); PV.rig.setLOD(0); PV.scene.add(PV.rig.root);
 }
 function legacyLobby(rg, t, ph, dt) {
@@ -575,14 +575,18 @@ function simStep(dt) {
 G.simStep = simStep;
 
 let fpsN = 0, fpsT = 0;
+let pausedDraw = 0;
 function frame(ts) {
-  requestAnimationFrame(frame); const rawDt = (ts - lastT) / 1000 || 0.016, dt = Math.min(0.05, rawDt); lastT = ts; if (rawDt < 0.5) G.Q.tick(rawDt);
-  if (LS.fps) { fpsN++; fpsT += rawDt; if (fpsT >= 0.5) { const fb = $('fpsBox'); if (fb) fb.textContent = Math.round(fpsN / fpsT) + ' FPS · ' + ['LOW', 'MED', 'HIGH'][G.Q.level] + (G.Q.auto ? ' (auto)' : ''); fpsN = 0; fpsT = 0; } } // v5 FPS counter
+  requestAnimationFrame(frame);
+  { const cap = LS.battery ? 30 : LS.fpsCap; if (cap && lastT && ts - lastT < 1000 / cap - 3) return; } // v5: frame-rate limit / battery saver
+  if ((state.paused || state.helpOpen) && state.phase === 'playing' && ts - pausedDraw < 100) return; pausedDraw = ts; /* v5: draw the paused game at 10 FPS to save power */
+  const rawDt = (ts - lastT) / 1000 || 0.016, dt = Math.min(0.05, rawDt); lastT = ts; { const cap = LS.battery ? 30 : LS.fpsCap; if (rawDt < 0.5 && !state.paused && !state.helpOpen) G.Q.tick(cap ? rawDt * cap / 60 : rawDt); } /* v5: a frame cap or the pause screen no longer drags auto-quality down */
+  if (LS.fps) { fpsN++; fpsT += rawDt; if (fpsT >= 0.5) { const fb = $('fpsBox'); if (fb) fb.textContent = Math.round(fpsN / fpsT) + ' FPS · ' + ['LOW', 'MED', 'HIGH'][G.Q.level] + (G.Q.auto ? ' (auto)' : '') + (LS.perfStats ? ' · ' + renderer.info.render.calls + ' calls · ' + Math.round(renderer.info.render.triangles / 1000) + 'k tris' : ''); fpsN = 0; fpsT = 0; } } // v5 FPS counter
   if (state.phase === 'loading') return;
   if (state.phase === 'lobby') { pvRender(dt); return; }
   if (!state.paused && !state.helpOpen) simStep(dt);
   { const vw = G.view || G.player; G.Audio.ambTick(dt, vw.y, vw.speedNow || 0); } updateCamera(dt); updateGhost(); updateLootViz(dt); updateChestFX(dt); if (G.W5) G.W5.update(dt, camera); updateCritMark(); updatePieceHp(dt); updateCull(dt); G.World.cullTrees(camera, G.cullFar);
-  uiT -= dt; G.UI.update(dt); if (G.touchOn) touchUpdate(); G.UI.drawMini(); G.UI.drawCompass(); if (state.mapOpen) G.UI.drawBig();
+  uiT -= dt; G.UI.update(dt); if (G.touchOn) touchUpdate(); if (G.Q.level === 2 || (simTick & 1) === 0 || state.phase !== 'playing') G.UI.drawMini(); /* v5 perf: minimap at half rate on LOW/MED */ G.UI.drawCompass(); if (state.mapOpen) G.UI.drawBig();
   renderer.render(scene, camera);
 }
 

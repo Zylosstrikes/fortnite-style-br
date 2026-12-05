@@ -158,6 +158,27 @@ class Ctl {
 A.Ctl = Ctl;
 const AX = new T.Vector3(1, 0, 0), QP = new T.Quaternion();
 const addX = (node, ang) => { node.quaternion.premultiply(QP.setFromAxisAngle(AX, ang)); };
+const AY = new T.Vector3(0, 1, 0), AZ = new T.Vector3(0, 0, 1);
+const addY = (node, ang) => { node.quaternion.premultiply(QP.setFromAxisAngle(AY, ang)); }, addZ = (node, ang) => { node.quaternion.premultiply(QP.setFromAxisAngle(AZ, ang)); };
+/* v5 procedural layers on top of the clips: sprint banking, hit flinch, idle breathing, head tracking, hurt hunch, landing dip */
+function extras(a, r, c, dt) {
+  const k = Math.min(1, dt * 10), onFoot = a.alive && a.state === 'ground' && !a.vehicle && !c.full;
+  // bank into turns while sprinting
+  const yr = c.pyaw === undefined ? 0 : G.angDiff(c.pyaw, a.yaw) / Math.max(dt, 1e-3); c.pyaw = a.yaw;
+  const bankT = onFoot && a.onGround && (a.speedNow || 0) > 6 ? G.clamp(-yr * 0.07, -0.2, 0.2) : 0; c.bank = (c.bank || 0) + (bankT - (c.bank || 0)) * k; if (Math.abs(c.bank) > 0.002) addZ(r.lean, c.bank);
+  // flinch away from the hit side
+  if (a.lastHitT !== c.hitT) { c.hitT = a.lastHitT; if (G.time - a.lastHitT < 0.1) { c.fl = 1; const at = a.lastAttacker; c.flS = at ? Math.sign(Math.sin(Math.atan2(at.x - a.x, at.z - a.z) - a.yaw)) || 1 : (Math.random() < 0.5 ? -1 : 1); } }
+  if (c.fl > 0.01 && a.alive) { const f = c.fl * c.fl; addX(r.hi, -0.16 * f); addY(r.hi, -0.22 * f * c.flS); addX(r.head, -0.2 * f); c.fl = Math.max(0, c.fl - dt * 5); }
+  // breathing while standing still
+  if (onFoot && (a.speedNow || 0) < 0.4 && !c.aim) { c.br = (c.br || 0) + dt * 1.7; addX(r.hi, Math.sin(c.br) * 0.018); addX(r.head, -Math.sin(c.br) * 0.012); }
+  // bots turn their head toward the enemy they are tracking
+  const en = a.ai && a.ai.enemy; let hy = 0; if (en && en.alive && onFoot) { hy = G.clamp(G.angDiff(a.yaw, Math.atan2(-(en.x - a.x), -(en.z - a.z))), -0.75, 0.75); }
+  c.hy = (c.hy || 0) + (hy - (c.hy || 0)) * Math.min(1, dt * 6); if (Math.abs(c.hy) > 0.01) addY(r.head, c.hy);
+  // hunch forward when badly hurt
+  const hurt = onFoot && a.hp < 25 ? 1 : 0; c.hu = (c.hu || 0) + (hurt - (c.hu || 0)) * Math.min(1, dt * 3); if (c.hu > 0.01) { addX(r.hi, 0.12 * c.hu); addX(r.head, -0.06 * c.hu); }
+  // knees give a little on hard landings
+  if (c.landT > 0.3 && onFoot) { const d = Math.sin((0.55 - c.landT) / 0.25 * Math.PI) * 0.11; if (d > 0) r.m.position.y -= d; }
+}
 
 /* ---------------------------------------------------------------- game state -> clips */
 const WK = { pistol: 'pistol', dual: 'pistol', smg: 'rifle', ar: 'rifle', burst: 'rifle', shotgun: 'shotgun', sniper: 'sniper', rocket: 'rocket' };
@@ -194,7 +215,7 @@ function resolve(a, c, dt) {
       c.airT += dt; if (c.air === 'jump' && c.airT > 0.7 && a.vy < -3) c.air = 'fall';
       lo = c.air; up = lo; lo_o.fade = up_o.fade = 0.12;
     } else {
-      if (c.wasAir) { c.wasAir = false; if (c.airT > 0.25) { c.landT = 0.55; if (a.isPlayer && G.FX && c.airT > 0.6) G.FX.shake = Math.max(G.FX.shake || 0, Math.min(0.6, c.airT * 0.25)); } }
+      if (c.wasAir) { c.wasAir = false; if (c.airT > 0.25) { c.landT = 0.55; if (c.airT > 0.6 && G.FX && a.y > G.WATER_Y + 0.2) G.FX.burst(a.x, a.y + 0.08, a.z, 0xd8ccb0, Math.round(8 * (G.fxScale || 1)), 3.2, 0.2, 0.55, 1.5); /* v5 landing dust */ if (a.isPlayer && G.FX && c.airT > 0.6) G.FX.shake = Math.max(G.FX.shake || 0, Math.min(0.6, c.airT * 0.25)); } }
       if (c.landT > 0) { c.landT -= dt; lo = 'land'; lo_o.fade = 0.06; }
       else {
         let want; const wM = c.loco === 'run' ? 4.2 : 4.9, rM = c.loco === 'sprint' ? 6.6 : 7.3;
@@ -280,16 +301,22 @@ function rigPos(rig) { rig.lean.getWorldPosition(SV); return SV; }
 /* called from actors.js after the procedural pose: overrides the joints with the clips */
 A.update = function (a, dt) {
   const r = a.rig; if (!r || !r.knees) return; if (r.lod > 1) { lowLod(a, dt); return; }
+  if (r.backAcc && G.tickBackAcc) G.tickBackAcc(r, dt, a);
   if (A.legacy) return;
   let c = a.anim; if (!c) { c = a.anim = new Ctl(r); } if (!c.ok) return;
   resolve(a, c, dt); c.step(dt);
   if (A.backendName !== (c.useMixer ? 'mixer' : 'keyframes')) A.backendName = c.useMixer ? 'mixer' : 'keyframes';
+  if (!A.noExtras) extras(a, r, c, dt);
+  /* v5: glider pops open with a springy overshoot; skydivers wobble in the wind */
+  if (r.glider) { if (a.state === 'glide') { c.gT = (c.gT || 0) + dt; const k = Math.min(1, c.gT / 0.35); r.glider.scale.setScalar(k >= 1 ? 1 : 0.2 + 0.8 * (1 + 1.6 * Math.pow(k - 1, 3) + 1.6 * Math.pow(k - 1, 2))); } else if (c.gT) { c.gT = 0; r.glider.scale.setScalar(1); } }
+  if (a.state === 'freefall') { c.ffT = (c.ffT || 0) + dt; addZ(r.lean, Math.sin(c.ffT * 2.6) * 0.06); addX(r.head, Math.sin(c.ffT * 3.3) * 0.04); }
   const pit = a.pitch || 0;
   if (c.aim) { const k = pit * 0.95; addX(r.arms[0], k); addX(r.arms[1], k); addX(r.head, G.clamp(pit * 0.45, -0.5, 0.5)); }
   else if (!c.full) addX(r.head, G.clamp(pit * 0.35, -0.45, 0.45));
   // left hand -> fore-grip of two-handed weapons (2-bone IK), blended in/out by clip
   const upn = c.g.up.cur ? c.g.up.cur.name : '', w1 = c.aim && r.fore && r.held && r.hasGun && r.lod < 2 && upn !== 'reload' && upn !== 'reload_shotgun' && upn !== 'equip' ? 1 : 0;
   flip(r, c);
+  if (r.equipT && r.hand) { const k = Math.min(1, (performance.now() - r.equipT) / 160); r.hand.scale.setScalar(0.55 + 0.45 * (1 - Math.pow(1 - k, 3))); if (k >= 1) r.equipT = 0; } /* v5: switched-to items pop into the hand */
   c.ikW = (c.ikW || 0) + (w1 - (c.ikW || 0)) * Math.min(1, dt * 12); if (c.ikW > 0.01 && r.fore) leftIK(a, r, c.ikW);
   if (r.sec) { const ly = r.lean.position, sy = Math.sin(a.yaw), cy = Math.cos(a.yaw); secondary(r, dt, a.x + ly.x * cy + ly.z * sy, a.y + ly.y, a.z - ly.x * sy + ly.z * cy, a.yaw); }
   if (a.emote || a.victory || (a.state === 'glide') || !a.alive || (c.full && !A.force)) { if (r.held) r.held.visible = !(a.emote || a.victory || a.state === 'glide' || !a.alive || c.full); }
@@ -303,6 +330,7 @@ A.lobbyPlay = function (name, o) { if (!info(name)) return; o = o || {}; const L
 A.lobbyStop = function () { const L = A.lobby; L.name = null; L.hold = false; L.next = 6 + Math.random() * 4; };
 const LOBBY_IDLES = ['wave', 'shrug', 'flex', 'clap', 'cheer', 'salute', 'bow', 'jacks', 'dance', 'pendulum', 'firedup', 'shuffle', 'callout', 'laugh', 'champ', 'limber'];
 A.updateLobby = function (rig, dt) {
+  if (rig.backAcc && G.tickBackAcc) G.tickBackAcc(rig, dt || 1 / 60, null);
   if (A.legacy) return false; let c = rig._ctl; if (!c) c = rig._ctl = new Ctl(rig); if (!c.ok) return false;
   const L = A.lobby;
   if (A.preview) { c.set('lo', A.preview.name, { fade: 0, scrub: A.preview.t }); c.set('up', A.preview.name, { fade: 0, scrub: A.preview.t }); rig.pick.visible = /^pickaxe/.test(A.preview.name); c.step(0); flip(rig, c); if (/^(aim|shoot)_/.test(A.preview.name) && rig.fore && rig.held) leftIK({ os: null }, rig, 1); if (rig.sec) { const p = rigPos(rig); secondary(rig, dt || 1 / 30, p.x, p.y, p.z, rig.root.rotation.y); } return true; }

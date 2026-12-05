@@ -515,10 +515,11 @@ body.touch #mapLegend { font-size: 10px; gap: 2px 8px; }
 #pauseStats { display: flex; gap: 14px; justify-content: center; margin: 4px 0 10px; font: 700 14px system-ui, sans-serif; } #pauseStats b { display: block; font: 900 22px Impact, sans-serif; color: #ffd23a; }
 #ammoMain.low { color: #ffb347; } #ammoMain.empty { color: #ff4a4a; animation: stUrg 0.8s infinite; }
 #hpTxt.crit { color: #ff6a6a; }
-#swapName { position: absolute; left: 50%; bottom: 28%; transform: translateX(-50%); font: 900 20px system-ui, sans-serif; text-shadow: 0 2px 4px #000; pointer-events: none; opacity: 0; transition: opacity .4s; white-space: nowrap; }
+#swapName { position: absolute; left: 50%; bottom: 36%; transform: translateX(-50%); font: 900 20px system-ui, sans-serif; text-shadow: 0 2px 4px #000; pointer-events: none; opacity: 0; transition: opacity .4s; white-space: nowrap; }
 #swapName.on { opacity: 1; transition: none; }
 body.touch #swapName { bottom: 44%; font-size: 15px; }
 #matsBox > .gain { animation: matGain .45s ease; } @keyframes matGain { 35% { transform: translateX(6px) scale(1.08); filter: brightness(1.5); } }
 body.bigtext #toastStack div { font-size: 22px; } body.bigtext #subs div { font-size: 19px; } body.bigtext #killfeed { font-size: 16px; } body.bigtext #toast { font-size: 36px; } body.bigtext #prompt { font-size: 20px; }
 body.hicon #ammoBox, body.hicon #matsBox, body.hicon #killfeed, body.hicon #counters .pill, body.hicon #zoneDist, body.hicon #compass { background: rgba(0,0,0,.82) !important; border-radius: 4px; }
 body.hicon .bar { background: #000; border-color: #fff; } body.hicon #toastStack div, body.hicon #subs div { background: #000e; }
+#backRow{display:flex;gap:6px;flex-wrap:wrap} .pk.bk{width:auto;min-width:78px;padding:8px 10px}

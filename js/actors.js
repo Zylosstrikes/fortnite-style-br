@@ -18,7 +18,8 @@ const FX = G.FX = {
     this.dummy = new T.Object3D(); this.col = new T.Color();
     this.ml = new T.PointLight(0xffc860, 0, 9, 2); scene.add(this.ml); this.mlT = 0;   // one pooled muzzle-flash light (always in the scene so shaders never recompile)
   },
-  spawn(x, y, z, vx, vy, vz, color, size, life, grav) { if (this.P.length >= this.N) this.P.shift(); this.P.push({ x, y, z, vx, vy, vz, color, size, life, max: life, grav: grav === undefined ? 14 : grav }); },
+  spawn(x, y, z, vx, vy, vz, color, size, life, grav) { const cam = G.cam; if (cam) { const dx = x - cam.position.x, dz = z - cam.position.z; if (dx * dx + dz * dz > 32400) return; } // v5 perf: skip particles too far away to see
+    const cap = Math.round(this.N * Math.max(0.4, G.fxScale || 1)); if (this.P.length >= cap) { this.P[(this.rr = ((this.rr || 0) + 1) % cap)] = { x, y, z, vx, vy, vz, color, size, life, max: life, grav: grav === undefined ? 14 : grav }; return; } this.P.push({ x, y, z, vx, vy, vz, color, size, life, max: life, grav: grav === undefined ? 14 : grav }); },
   burst(x, y, z, color, n, speed, size, life, grav) { for (let i = 0; i < n; i++) this.spawn(x, y, z, (Math.random() - 0.5) * speed, Math.random() * speed * 0.8, (Math.random() - 0.5) * speed, color, size * (0.6 + Math.random() * 0.8), life * (0.6 + Math.random() * 0.6), grav); },
   debris(x, y, z, color, n) { this.burst(x, y, z, color, n || 8, 7, 0.22, 0.9, 16); },
   tracer(ox, oy, oz, px, py, pz, color, thick) {
@@ -34,11 +35,10 @@ const FX = G.FX = {
   hit(x, y, z, color, n) { const fs = G.fxScale || 1; this.burst(x, y, z, color, Math.max(2, Math.round((n || 5) * fs)), 7, 0.1, 0.35, 14); this.spawn(x, y, z, 0, 0, 0, 0xffffff, 0.45, 0.07, 0); this.spawn(x, y, z, 0, 0.4, 0, color, 0.28, 0.2, -2); },
   update(dt) {
     const d = this.dummy, m = this.mesh; let n = 0;
-    for (let i = this.P.length - 1; i >= 0; i--) {
-      const p = this.P[i]; p.life -= dt; if (p.life <= 0) { this.P.splice(i, 1); continue; }
-      p.vy -= p.grav * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vx *= 0.99;
-    }
-    for (const p of this.P) { const s = p.size * Math.min(1, p.life / p.max * 2); d.position.set(p.x, p.y, p.z); d.scale.set(s, s, s); d.rotation.set(p.x, p.y, 0); d.updateMatrix(); m.setMatrixAt(n, d.matrix); this.col.setHex(p.color); m.setColorAt(n, this.col); n++; }
+    const P = this.P; let j = 0;   // v5 perf: compact the live particles in one pass (no splice)
+    for (let i = 0; i < P.length; i++) { const p = P[i]; p.life -= dt; if (p.life <= 0) continue; p.vy -= p.grav * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vx *= 0.99; P[j++] = p; }
+    P.length = j;
+    for (const p of P) { const s = p.size * Math.min(1, p.life / p.max * 2); d.position.set(p.x, p.y, p.z); d.scale.set(s, s, s); d.rotation.set(p.x, p.y, 0); d.updateMatrix(); m.setMatrixAt(n, d.matrix); this.col.setHex(p.color); m.setColorAt(n, this.col); n++; }
     m.count = n; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true;
     for (const t of this.tr) if (t.life > 0) { t.life -= dt; t.m.material.opacity = 0.9 * Math.max(0, t.life / (t.max || 0.1)); if (t.life <= 0) t.m.visible = false; }
     if (this.dc) for (const d of this.dc) if (d.life > 0) { d.life -= dt; if (d.life < 2) d.m.material.opacity = 0.35 * d.life; if (d.life <= 0) d.m.visible = false; }
@@ -115,7 +115,7 @@ G.autoAmmo = function (a) {
 /* ---------- reload / heal ---------- */
 G.startReload = function (a) {
   const it = a.inv[a.sel]; if (!it || it.type !== 'weapon' || a.reloading > 0 || a.action) return; const W_ = G.WEAPONS[it.w];
-  if (it.mag >= W_.mag || a.ammo[W_.ammo] <= 0) return; a.reloading = W_.reload * (1 - 0.04 * it.rarity); a.reloadDur = a.reloading; G.Audio.at('reload', a.x, a.y, a.z);
+  if (it.mag >= W_.mag || a.ammo[W_.ammo] <= 0) return; a.reloading = W_.reload * (1 - 0.04 * it.rarity); a.reloadDur = a.reloading; G.Audio.at('reload', a.x, a.y, a.z); if (it.w !== 'shotgun' && it.w !== 'rocket') FX.spawn(a.x - Math.sin(a.yaw) * 0.3, a.y + 1.05, a.z - Math.cos(a.yaw) * 0.3, G.rand(-0.5, 0.5), 0.5, G.rand(-0.5, 0.5), 0x2a2e36, 0.09, 0.9, 16); /* v5: the empty magazine drops out */
 };
 G.startHeal = function (a) {
   const it = a.inv[a.sel]; if (!it || it.type !== 'heal' || a.action) return false; const h = G.HEALS[it.id];
@@ -194,6 +194,9 @@ G.tryFire = function (a, tx, ty, tz) {
   // shell casings (shotgun: red hulls on the pump, rocket: none)
   if (!Wp.rocket && (a.isPlayer || G.cam && (a.x - G.cam.position.x) ** 2 + (a.z - G.cam.position.z) ** 2 < 900)) { const rx = Math.cos(a.yaw), rz = -Math.sin(a.yaw), sg = it.w === 'shotgun'; FX.spawn(m.x - dx * 0.35, m.y + 0.02, m.z - dz * 0.35, rx * G.rand(1.5, 2.6) + a.vx * 0.9, G.rand(1.8, 3), rz * G.rand(1.5, 2.6) + a.vz * 0.9, sg ? 0xd93a2a : 0xe0b040, sg ? 0.07 : 0.045, 0.7, 14); }
   if (a.isPlayer && G.muzzleLight) G.muzzleLight(m.x + dx * 0.6, m.y, m.z + dz * 0.6);
+  { const cam = G.cam; if (cam && (G.fxScale || 1) > 0.5 && Math.abs(cam.position.x - a.x) + Math.abs(cam.position.z - a.z) < 45 && it.w !== 'rocket') { /* v5: ejected shell casing + a wisp of muzzle smoke */
+      const rx = -dz, rz = dx; FX.spawn(m.x - dx * 0.5 + rx * 0.08, m.y + 0.05, m.z - dz * 0.5 + rz * 0.08, rx * G.rand(2, 3.2) - dx * 0.4, G.rand(2, 3.4), rz * G.rand(2, 3.2) - dz * 0.4, it.w === 'shotgun' ? 0xd23a2a : 0xd8b04a, 0.045, 0.7, 16);
+      if (Math.random() < 0.5) FX.spawn(m.x + dx * 0.3, m.y + 0.05, m.z + dz * 0.3, dx * 0.4, 0.7, dz * 0.4, 0xc8c8c8, 0.09, 0.6, -0.6); } }
   // basis
   let ux = -dz, uy = 0, uz = dx; const ul = Math.hypot(ux, uz) || 1; ux /= ul; uz /= ul; const vx = dy * uz - dz * uy, vy = dz * ux - dx * uz, vz = dx * uy - dy * ux;
   if (Wp.rocket) { const s = G.rand(-1, 1) * spread, s2 = G.rand(-1, 1) * spread; dx += ux * s + vx * s2; dy += vy * s2; dz += uz * s + vz * s2; const l = Math.hypot(dx, dy, dz); G.projectiles.push({ x: m.x, y: m.y, z: m.z, vx: dx / l * 62, vy: dy / l * 62, vz: dz / l * 62, owner: a, dmg: Wp.dmg * R.mult, life: 6, mesh: G.makeRocketMesh() }); G.scene.add(G.projectiles[G.projectiles.length - 1].mesh); return true; }
@@ -247,7 +250,7 @@ G.updateProjectiles = function (dt) {
 };
 
 /* ---------- harvesting ---------- */
-G.startSwing = function (a) { if (a.swing > 0 || a.action) return false; a.swing = 0.01; a.swingHit = false; return true; };
+G.startSwing = function (a) { if (a.swing > 0 || a.action) return false; a.swing = 0.01; a.swingHit = false; if ((G.fxScale || 1) > 0.5 && G.cam && Math.abs(G.cam.position.x - a.x) + Math.abs(G.cam.position.z - a.z) < 40) { const fx = -Math.sin(a.yaw), fz = -Math.cos(a.yaw), rx = -fz, rz = fx; for (let i = 0; i < 6; i++) { const t = i / 5 - 0.5; FX.spawn(a.x + fx * 0.9 + rx * t * 1.1, a.y + 1.5 - Math.abs(t) * 0.5 - i * 0.08, a.z + fz * 0.9 + rz * t * 1.1, fx * 0.5, 0, fz * 0.5, 0xffffff, 0.05, 0.18 + i * 0.02, 0); } } return true; }; /* v5: swing streak */
 G.harvest = function (a, ox, oy, oz, dx, dy, dz) {
   // melee actors first
   for (const t of G.actors) { if (t === a || !t.alive || t.state === 'bus') continue; const ex = t.x - ox, ez = t.z - oz, ey = t.y + 1 - oy; const d = Math.hypot(ex, ey, ez); if (d < 3.2 && (ex * dx + ey * dy + ez * dz) / d > 0.6) { G.damageActor(t, 20, a, false, 'Pickaxe'); G.Audio.at('hit', a.x, a.y, a.z); return; } }
@@ -382,7 +385,10 @@ function updateVehicle(v, dt) {
   const gy = G.World.groundY(v.x, v.z, v.y, 1.0); v.vy -= 28 * dt; v.y += v.vy * dt; if (v.y <= gy) { v.y = gy; v.vy = 0; }
   v.water = gy < G.WATER_Y - 0.2;
   const hf = G.World.heightAt(v.x + fx * 1.8, v.z + fz * 1.8), hb = G.World.heightAt(v.x - fx * 1.8, v.z - fz * 1.8); v.pitch += ((Math.atan2(hf - hb, 3.6)) - v.pitch) * Math.min(1, dt * 8);
-  v.mesh.position.set(v.x, v.y, v.z); v.mesh.rotation.set(0, v.yaw, 0); v.mesh.rotateX(v.pitch); for (const w of v.mesh.userData.wheels) w.children[0].rotation.x -= v.speed * dt / 0.55;
+  v.steerV = (v.steerV || 0) + ((steer || 0) - (v.steerV || 0)) * Math.min(1, dt * 8); v.rollV = (v.rollV || 0) + (-(steer || 0) * G.clamp(v.speed / 22, -1, 1) * 0.07 - (v.rollV || 0)) * Math.min(1, dt * 5);
+  v.mesh.position.set(v.x, v.y, v.z); v.mesh.rotation.set(0, v.yaw, 0); v.mesh.rotateX(v.pitch); v.mesh.rotateZ(v.rollV); /* v5: body rolls into turns */
+  v.mesh.userData.wheels.forEach((w, i) => { w.children[0].rotation.x -= v.speed * dt / 0.55; if (i < 2) w.rotation.y = v.steerV * 0.45; }); /* v5: front wheels steer */
+  if (Math.abs(v.speed) > 9 && (G.fxScale || 1) > 0.5 && Math.random() < dt * 14) { const sy = Math.sin(v.yaw), cy = Math.cos(v.yaw), bx = v.x + sy * 1.4, bz = v.z + cy * 1.4; const surf = G.surfaceAt ? G.surfaceAt({ x: bx, z: bz, y: v.y }) : 'grass'; if (surf !== 'water') FX.spawn(bx + G.rand(-1, 1), v.y + 0.25, bz, sy * 2, 1.2, cy * 2, surf === 'sand' ? 0xe0cc98 : surf === 'snow' ? 0xf4f8ff : 0xb8a888, 0.3, 0.7, -0.5); } /* v5: wheel dust */
   // run over
   if (Math.abs(v.speed) > 8) for (const a of G.actors) { if (a === v.driver || !a.alive || a.state !== 'ground' || a.vehicle) continue; if (Math.hypot(a.x - v.x, a.z - v.z) < 2.0 && Math.abs(a.y - v.y) < 2) { G.damageActor(a, Math.min(90, Math.abs(v.speed) * 3.2), v.driver, false, 'Buggy'); a.vx += fx * 8; a.vz += fz * 8; a.vy = 5; } }
   if (d) { d.x = v.x - fx * 0.2 + Math.cos(v.yaw) * -0.45 * 0; d.z = v.z - fz * 0.2; d.y = v.y + 0.55; d.yaw = v.yaw; d.vx = fx * v.speed; d.vz = fz * v.speed; d.speedNow = Math.abs(v.speed); if (d.isPlayer) G.Audio.engineSet(Math.abs(v.speed)); }
@@ -500,6 +506,7 @@ G.updateActor = function (a, dt) {
   if (a.reloading > 0) { a.reloading -= dt; if (a.reloading <= 0) { const it = a.inv[a.sel]; if (it && it.type === 'weapon') { const Wp = G.WEAPONS[it.w]; const need = Wp.mag - it.mag, take = Math.min(need, a.ammo[Wp.ammo]); it.mag += take; a.ammo[Wp.ammo] -= take; } } }
   if (a.action) {
     const ac = a.action; const h = G.HEALS[ac.id]; ac.t += dt; const k = Math.min(1, ac.t / ac.dur);
+    if (Math.random() < dt * 10 * (G.fxScale || 1)) { const sh = h.sh > 0 && !(h.hp > 0); FX.spawn(a.x + G.rand(-0.45, 0.45), a.y + G.rand(0.2, 1.6), a.z + G.rand(-0.45, 0.45), 0, G.rand(0.8, 1.6), 0, sh ? 0x6fd0ff : 0x7dff8a, 0.07, 0.8, -0.4); } /* v5: healing sparkles (blue for shields, green for health) */
     if (h.hp) a.hp = Math.min(Math.max(a.hp, (h.cap || 100) <= a.hp ? a.hp : 0), a.hp); // no-op guard
     if (h.hp) { const tgt = Math.min(h.cap || 100, ac.hp0 + h.hp); if (tgt > a.hp) a.hp = Math.min(tgt, Math.max(a.hp, ac.hp0 + (tgt - ac.hp0) * k)); }
     if (h.sh) { const tgt = Math.min(h.shcap || 100, ac.sh0 + h.sh); if (tgt > a.shield) a.shield = Math.min(tgt, Math.max(a.shield, ac.sh0 + (tgt - ac.sh0) * k)); }

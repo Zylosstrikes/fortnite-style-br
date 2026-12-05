@@ -90,11 +90,12 @@ G.bakeBuilder = function (b, o) {
 const Q = G.Q = { level: 2, max: 2, auto: true, ema: 16, t: 0, lowT: 0, hiT: 0, applied: -1 };
 Q.apply = function (lv) {
   Q.level = Math.max(0, Math.min(2, lv)); if (Q.applied === Q.level) return; Q.applied = Q.level; const r = G.renderer; if (!r) return;
-  const dpr = window.devicePixelRatio || 1; r.setPixelRatio(Math.min(dpr, [0.85, 1.15, 1.6][Q.level])); r.setSize(innerWidth, innerHeight);
-  r.shadowMap.enabled = Q.level > 0 && G.shadowsOn !== false; if (G.sun) { G.sun.castShadow = r.shadowMap.enabled; const sz = Q.level === 2 ? 2048 : 1024; if (G.sun.shadow.mapSize.x !== sz) { G.sun.shadow.mapSize.set(sz, sz); if (G.sun.shadow.map) { G.sun.shadow.map.dispose(); G.sun.shadow.map = null; } } const R = Q.level === 2 ? 75 : 55, sc = G.sun.shadow.camera; sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.updateProjectionMatrix(); }
-  if (G.scene && G.scene.fog) { G.scene.fog.far = [800, 1000, 1150][Q.level]; G.scene.fog.near = [180, 230, 260][Q.level]; }
-  G.cullFar = [320, 480, 700][Q.level]; G.outlineDist = [0, 22, 32][Q.level]; G.fxScale = [0.45, 0.75, 1][Q.level];
-  if (G.scene) G.scene.traverse(o => { if (o.material && o.material.needsUpdate !== undefined && o.isMesh) o.material.needsUpdate = true; });
+  const dpr = window.devicePixelRatio || 1; r.setPixelRatio(Math.max(0.5, Math.min(dpr, [0.85, 1.15, 1.6][Q.level]) * ((G.settings && G.settings.resScale) || 1) * (G.settings && G.settings.battery ? 0.8 : 1))); r.setSize(innerWidth, innerHeight);
+  const shWas = r.shadowMap.enabled; r.shadowMap.enabled = Q.level > 0 && G.shadowsOn !== false; if (G.sun) { G.sun.castShadow = r.shadowMap.enabled; const sz = Q.level === 2 ? 2048 : 1024; if (G.sun.shadow.mapSize.x !== sz) { G.sun.shadow.mapSize.set(sz, sz); if (G.sun.shadow.map) { G.sun.shadow.map.dispose(); G.sun.shadow.map = null; } } const R = Q.level === 2 ? 75 : 55, sc = G.sun.shadow.camera; sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.updateProjectionMatrix(); }
+  if (G.scene && G.scene.fog) { G.scene.fog.far = [800, 1000, 1150][Q.level] * (G.fogK || 1); G.scene.fog.near = [180, 230, 260][Q.level]; }
+  G.cullFar = [320, 480, 700][Q.level]; G.outlineDist = [0, 22, 32][Q.level]; G.fxScale = [0.45, 0.75, 1][Q.level] * (G.settings && G.settings.battery ? 0.7 : 1);
+  if (G.W5 && G.W5.onQuality) G.W5.onQuality(Q.level);
+  if (G.scene && shWas !== r.shadowMap.enabled) G.scene.traverse(o =>  /* v5 perf: only recompile materials when shadows actually toggle */ { if (o.material && o.material.needsUpdate !== undefined && o.isMesh) o.material.needsUpdate = true; });
 };
 /* call every frame with the real (uncapped) frame time in seconds */
 Q.tick = function (dt) {

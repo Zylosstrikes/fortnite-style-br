@@ -43,12 +43,13 @@
   <!-- LOCKER -->
   <div id="locker" class="panel2 hidden">
     <div class="ptitle">LOCKER</div>
-    <div id="lockTabs"><button class="ltab sel" data-lt="outfit">OUTFITS</button><button class="ltab" data-lt="pick">PICKAXE</button><button class="ltab" data-lt="emote">EMOTES</button><button class="ltab" data-lt="glider">GLIDER &amp; TINT</button><button class="ltab" data-lt="skin">SKIN TONE</button></div>
+    <div id="lockTabs"><button class="ltab sel" data-lt="outfit">OUTFITS</button><button class="ltab" data-lt="pick">PICKAXE</button><button class="ltab" data-lt="emote">EMOTES</button><button class="ltab" data-lt="glider">GLIDER &amp; TINT</button><button class="ltab" data-lt="skin">SKIN TONE</button><button class="ltab" data-lt="back">BACK</button></div>
     <div class="lpane" data-lp="outfit"><div id="outfitRow"></div></div>
     <div class="lpane hidden" data-lp="pick"><div id="pickRow"></div></div>
     <div class="lpane hidden" data-lp="emote"><div class="lnote">Tap an emote to preview it on your character. In a match press <b>B</b> for the emote menu (T / Y / U / I = quick emotes).</div><div id="emoteGrid"></div><button id="emoteStop" class="smallbtn">STOP</button></div>
     <div class="lpane hidden" data-lp="glider"><div class="lnote">Your glider and outfit accents use this colour.</div><div id="swatches"></div></div>
     <div class="lpane hidden" data-lp="skin"><div id="toneRow"></div></div>
+    <div class="lpane hidden" data-lp="back"><div class="lnote">Pick something to wear on your back. Each one moves on its own when you run, jump or glide.</div><div id="backRow"></div></div>
   </div>
   <div id="questsPanel" class="panel2 hidden"><div class="ptitle">QUESTS</div><ul class="qlist"><li><b>First Drop</b><span>Land at a named location</span><i>Daily</i></li><li><b>Hunter</b><span>Eliminate 3 players in a match</span><i>Daily</i></li><li><b>Treasure Seeker</b><span>Open 5 chests</span><i>Weekly</i></li><li><b>Last Circle</b><span>Survive to the final storm circle</span><i>Weekly</i></li></ul><div class="lnote">Quest tracking arrives in a future update.</div></div>
   <div id="notesPanel" class="panel2 hidden"><div class="ptitle">PATCH NOTES <small id="notesCount"></small></div><input id="notesFilter" placeholder="Search changes..." maxlength="30" autocomplete="off"><div id="notesBody"></div><button id="notesClose" class="smallbtn">CLOSE</button></div>
@@ -154,6 +155,7 @@
 <script src="js/models.js"></script>
 <script src="js/models2.js"></script>
 <script src="js/models3.js"></script>
+<script src="js/models5.js"></script>
 <script src="js/assets.js"></script>
 <script src="js/animdata.js"></script>
 <script src="js/patchnotes.js"></script>

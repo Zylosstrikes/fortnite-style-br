@@ -66,7 +66,7 @@ function equipBest(a, dist) {
 }
 function senseEnemy(a) {
   const ai = a.ai; let best = null, bd = 1e9; const cur = a.inv[a.sel]; const range = cur && cur.type === 'weapon' && cur.w === 'sniper' ? 130 : 80;
-  for (const t of G.actors) { if (t === a || !t.alive || t.state === 'bus') continue; const d = Math.hypot(t.x - a.x, t.z - a.z); if (d > range || d > bd) continue; if (Math.abs(t.y - a.y) > 60) continue;
+  const r2 = range * range; for (const t of G.actors) { if (t === a || !t.alive || t.state === 'bus') continue; const ddx = t.x - a.x, ddz = t.z - a.z, d2 = ddx * ddx + ddz * ddz; if (d2 > r2) continue; const d = Math.sqrt(d2); if (d > bd) continue; if (Math.abs(t.y - a.y) > 60) continue;
     if (t.hidden && d > (G.time - (t.lastShotT || -99) < 4 ? 14 : 5.5)) continue; // hiding in a bush: only spotted up close
     if (!G.World.los(a.x, a.y + 1.5, a.z, t.x, t.y + 1.3, t.z)) continue; if (G.smokes.length && d > 3 && G.smokeBlocks(a.x, a.y + 1.5, a.z, t.x, t.y + 1.3, t.z)) continue; bd = d; best = t; }
   if (best) { if (ai.enemy !== best) { ai.react = G.rand(0.6, 1.5) * (1.4 - ai.skill) * AI.tune().react; ai.enemy = best; ai.spotShots = 0; } ai.lastSeen = G.time; ai.los = true; ai.ex = best.x; ai.ez = best.z; }
@@ -91,7 +91,7 @@ AI.update = function (a, dt) {
   ai.buildCD -= dt; ai.senseT -= dt;
   if (G.time < ai.emoteT && !a.emote && !ai.enemy) { ai.emoteT = 0; G.startEmote(a, G.pick(G.Anim ? G.Anim.emotes : ['dance', 'wave', 'flex', 'spin'])); }
   if (a.emote) return;
-  if (ai.senseT <= 0) { ai.senseT = 0.22 + Math.random() * 0.1; senseEnemy(a); if (G.time % 3 < 0.3) G.autoAmmo(a); }
+  if (ai.senseT <= 0) { ai.senseT = (!ai.enemy && G.player && Math.abs(G.player.x - a.x) + Math.abs(G.player.z - a.z) > 300 ? 0.45 : 0.22) + Math.random() * 0.1; /* v5 perf: bots far from you scan less often */ senseEnemy(a); if (G.time % 3 < 0.3) G.autoAmmo(a); }
   if (a.id % 4 === Math.floor(G.time * 4) % 4) G.autoAmmo(a);
   const st = stormInfo(a);
   // heal in peace
