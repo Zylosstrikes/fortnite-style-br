@@ -436,3 +436,18 @@ body.touch #ctrlPill{display:none}
 #pieceHp .phb { width: 90px; height: 6px; background: #0008; border-radius: 3px; overflow: hidden; margin: 0 auto 2px; border: 1px solid #fff4; }
 #pieceHp .phb i { display: block; height: 100%; transition: width .1s; }
 #buffs { position: absolute; left: 50%; top: 92px; transform: translateX(-50%); background: #2a4a10cc; color: #d9ff9a; border: 1px solid #b8ff5a; padding: 3px 10px; border-radius: 12px; font: 800 12px system-ui, sans-serif; letter-spacing: .5px; pointer-events: none; }
+
+/* ---- Update 5 batch 4: world & audio ---- */
+#compass { position: absolute; left: 50%; top: 52px; transform: translateX(-50%); width: 360px; height: 26px; border-radius: 6px; pointer-events: none; }
+#zoneDist { position: absolute; left: 50%; top: 82px; transform: translateX(-50%); color: #fff; font: 800 11px system-ui, sans-serif; letter-spacing: .6px; text-shadow: 0 1px 2px #000; pointer-events: none; }
+#zoneDist:empty { display: none; }
+#poiBanner { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); color: #fff; font: 900 34px/1.05 system-ui, sans-serif; letter-spacing: 2px; text-align: center; text-shadow: 0 3px 8px #000c; opacity: 0; pointer-events: none; }
+#poiBanner small { display: block; font-size: 13px; letter-spacing: 4px; color: #ffd23a; }
+#poiBanner.on { animation: poiIn 3.2s ease forwards; }
+@keyframes poiIn { 0% { opacity: 0; transform: translateX(-50%) translateY(10px); } 12% { opacity: 1; transform: translateX(-50%) translateY(0); } 80% { opacity: 1; } 100% { opacity: 0; transform: translateX(-50%) translateY(-8px); } }
+.ping3d { position: absolute; left: 0; top: 0; pointer-events: none; text-align: center; margin: -26px 0 0 -60px; width: 120px; }
+.ping3d b { display: block; width: 14px; height: 14px; margin: 0 auto; background: #4dffd2; transform: rotate(45deg); border: 2px solid #013; box-shadow: 0 0 10px #4dffd2; animation: pingPulse 1s ease-in-out infinite; }
+.ping3d span { display: inline-block; margin-top: 4px; font: 800 11px system-ui, sans-serif; color: #fff; background: #0009; padding: 1px 6px; border-radius: 8px; white-space: nowrap; }
+@keyframes pingPulse { 50% { transform: rotate(45deg) scale(1.25); } }
+@media (max-width: 700px) { #compass { width: 240px; top: 48px; } #poiBanner { font-size: 24px; } }
+@media (max-width: 560px) { #compass { width: 220px; top: 122px; } #zoneDist { top: 152px; } #buffs { top: 170px; } }

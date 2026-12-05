@@ -21,15 +21,15 @@ function init() {
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
   scene = G.scene = new T.Scene(); scene.fog = new T.Fog(0xcfe9ff, 260, 1150);
   camera = G.cam = new T.PerspectiveCamera(72, innerWidth / innerHeight, 0.15, 3000); camera.rotation.order = 'YXZ';
-  scene.add(new T.HemisphereLight(0xdff1ff, 0x92c96e, 0.62));
+  G.hemi = new T.HemisphereLight(0xdff1ff, 0x92c96e, 0.62); scene.add(G.hemi);
   sun = new T.DirectionalLight(0xfff1d0, 0.82); sun.position.set(60, 100, 40); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); const sc = sun.shadow.camera; sc.left = -75; sc.right = 75; sc.top = 75; sc.bottom = -75; sc.near = 1; sc.far = 400; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.6; scene.add(sun); scene.add(sun.target); G.sun = sun;
   // sky
   sky = new T.Mesh(new T.SphereGeometry(2400, 32, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, uniforms: { top: { value: new T.Color(0x1f6dff) }, mid: { value: new T.Color(0x59b4ff) }, bot: { value: new T.Color(0xdff3ff) }, sdir: { value: new T.Vector3(0.45, 0.75, 0.3).normalize() } },
     vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
     fragmentShader: 'uniform vec3 top; uniform vec3 mid; uniform vec3 bot; uniform vec3 sdir; varying vec3 vD; void main(){ float y = clamp(vD.y,0.0,1.0); vec3 c = mix(bot, mid, smoothstep(0.0,0.22,y)); c = mix(c, top, smoothstep(0.18,0.85,y)); float s = max(0.0, dot(normalize(vD), sdir)); c += vec3(1.0,0.88,0.6)*pow(s, 24.0)*0.55 + vec3(1.0,0.95,0.8)*pow(s, 220.0)*1.2; c = mix(c, vec3(0.88,0.95,1.0), smoothstep(0.0, 0.05, 0.05 - abs(vD.y))*0.5); gl_FragColor = vec4(c,1.0);}' }));
-  sky.renderOrder = -10; scene.add(sky);
-  sunDisc = new T.Mesh(new T.SphereGeometry(70, 12, 8), new T.MeshBasicMaterial({ color: 0xfff6c0, fog: false })); scene.add(sunDisc);
-  G.makeBuildMaterials(); G.FX.init(scene); G.World.build(scene);
+  sky.renderOrder = -10; scene.add(sky); G.sky = sky;
+  sunDisc = new T.Mesh(new T.SphereGeometry(70, 12, 8), new T.MeshBasicMaterial({ color: 0xfff6c0, fog: false })); scene.add(sunDisc); G.sunDisc = sunDisc;
+  G.makeBuildMaterials(); G.FX.init(scene); G.World.build(scene); if (G.W5) G.W5.init(scene);
   { const GQ = G.Q; GQ.auto = !Q.has('noadapt'); G.shadowsOn = true; const ql = Q.has('q') ? parseInt(Q.get('q'), 10) : (detectTouch() || Math.min(innerWidth, innerHeight) < 600 ? 1 : 2); GQ.max = 2; GQ.apply(isNaN(ql) ? 1 : ql); if (Q.has('q')) GQ.auto = false; }
   pvInit();
   // bus
@@ -55,7 +55,7 @@ function initStorm() { G.storm = { phase: 0, stage: 'wait', t: 0, cx: 0, cz: 0, 
 function planStorm() { const S = G.storm, P = G.STORM[S.phase]; const maxD = Math.max(0, S.r - P.r) * 0.7; const a = Math.random() * 6.28, d = Math.sqrt(Math.random()) * maxD; S.nr = P.r; S.nx = G.clamp(S.cx + Math.cos(a) * d, -300, 300); S.nz = G.clamp(S.cz + Math.sin(a) * d, -300, 300); if (S.r > 600) { S.nx = G.rand(-120, 120); S.nz = G.rand(-120, 120); } S.dmg = P.dmg; }
 function updateStorm(dt) {
   const S = G.storm; if (!S) return; if (S.stage === 'done') { S.left = 0; } else { S.t += dt; const P = G.STORM[S.phase];
-    if (S.stage === 'wait') { S.left = P.wait - S.t; if (S.t >= P.wait) { S.stage = 'shrink'; S.t = 0; S.c0x = S.cx; S.c0z = S.cz; S.r0 = S.r; G.Audio.play('storm'); G.UI.toast('The storm is closing in!', 2200); } }
+    if (S.stage === 'wait') { const l0 = S.left; S.left = P.wait - S.t; if (Math.ceil(S.left) !== Math.ceil(l0) && S.left > 0 && S.left <= 5) G.Audio.play('beep', 0.8); if (S.t >= P.wait) { S.stage = 'shrink'; S.t = 0; S.c0x = S.cx; S.c0z = S.cz; S.r0 = S.r; G.Audio.play('storm'); G.UI.toast('The storm is closing in!', 2200); } }
     else { const k = Math.min(1, S.t / P.shrink); S.left = P.shrink - S.t; S.cx = G.lerp(S.c0x, S.nx, k); S.cz = G.lerp(S.c0z, S.nz, k); S.r = G.lerp(S.r0, S.nr, k); if (k >= 1) { S.phase++; S.t = 0; if (S.phase >= G.STORM.length) { S.stage = 'done'; S.r = 0; } else { S.stage = 'wait'; planStorm(); G.UI.toast('Safe zone updated — storm phase ' + (S.phase + 1), 2000, true); } } } }
   const P2 = G.STORM[Math.min(S.phase, G.STORM.length - 1)]; S.dmg = S.stage === 'shrink' ? Math.max(P2.dmg, 1) : (S.phase > 0 ? G.STORM[S.phase - 1].dmg : 1);
   stormMesh.visible = S.r < 600; stormMesh.scale.set(Math.max(0.5, S.r), 1, Math.max(0.5, S.r)); stormMesh.position.x = S.cx; stormMesh.position.z = S.cz; stormMat.uniforms.time.value = G.time; stormMat.uniforms.cam.value.copy(camera.position);
@@ -117,7 +117,7 @@ function pvRender(dt) {
 
 /* ================= match flow ================= */
 function startMatch() {
-  if (state.phase === 'playing') return; G.Audio.init(); G.Audio.stopMusic();
+  if (state.phase === 'playing') return; G.Audio.init(); G.Audio.stopMusic(); G.Audio.musicStop(); if (G.W5) G.W5.applyTOD(G.W5.pickTOD());
   const name = ($('nameInput').value || 'Player').trim().slice(0, 14) || 'Player'; localStorage.setItem('sf_name', name);
   const skin = playerSkin();
   G.time = 0; G._xpDone = false; G.Extras.llamaT = 45; G.Extras.llamaN = 0; const pl = G.player = G.createActor(name, true, skin); pl.stats.born = 0; G.view = pl;
@@ -165,6 +165,12 @@ const act = {
   slot(i) { const a = G.player; if (a.alive && a.state === 'ground') { if (a.inv[i]) G.selectSlot(a, i); } },
   cycle(dir) { const a = G.player; if (!a.alive || a.state !== 'ground') return; let i = a.sel; for (let k = 0; k < 6; k++) { i = (i + dir + 6) % 6; if (a.inv[i]) { G.selectSlot(a, i); break; } } },
   mat() { const a = G.player; const o = ['wood', 'stone', 'metal']; a.buildMat = o[(o.indexOf(a.buildMat) + 1) % 3]; G.Audio.play('click', 0.5); G.UI.toast(a.buildMat.toUpperCase() + ' · ' + a.mats[a.buildMat], 900, true); },
+  ping() { // v5 mark a spot (or the loot/chest you are looking at) for yourself: 3D marker, compass + minimap
+    const a = G.player; if (!a || !a.alive || state.phase !== 'playing' || !G.W5) return; let label = 'Marked', x = aim.x, y = aim.y, z = aim.z; let best = 3.5;
+    for (const l of G.loot) { if (l.taken) continue; const d = Math.hypot(l.x - x, l.y - y, l.z - z); if (d < best) { best = d; label = G.itemName(l.item); x = l.x; y = l.y; z = l.z; } }
+    for (const c of G.chests) { if (c.opened) continue; const d = Math.hypot(c.x - x, c.y - y, c.z - z); if (d < best) { best = d; label = c.kind === 'ammobox' ? 'Ammo Box' : 'Chest'; x = c.x; y = c.y; z = c.z; } }
+    if (Math.hypot(x - a.x, z - a.z) > 380) { x = a.x + (x - a.x) * 0.3; z = a.z + (z - a.z) * 0.3; } G.W5.ping(x, y, z, label); G.UI.toast('Pinged: ' + label, 900, true);
+  },
   edit() { const a = G.player; if (!a.alive || a.state !== 'ground') return; const d = camDir(); G.Build.edit(a, camera.position.x, camera.position.y, camera.position.z, d.x, d.y, d.z); },
   emote(n) { if (G.player.alive) G.startEmote(G.player, n); },
   map() { toggleMap(); },
@@ -202,7 +208,7 @@ function bindInput() {
       case 'KeyB': openEmoteMenu(true); break;
       case 'Space': act.jump(); break; case 'KeyV': break; case 'KeyE': act.interact(); break; case 'KeyR': act.reload(); break;
       case 'KeyQ': act.build('wall'); break; case 'KeyF': act.build('floor'); break; case 'KeyZ': act.build('ramp'); break; case 'KeyC': act.build('roof'); break;
-      case 'KeyG': act.mat(); break; case 'KeyX': act.edit(); break;
+      case 'KeyG': act.mat(); break; case 'KeyX': act.edit(); break; case 'KeyB': act.ping(); break;
       case 'KeyT': act.emote('dance'); break; case 'KeyY': act.emote('wave'); break; case 'KeyU': act.emote('flex'); break; case 'KeyI': act.emote('spin'); break;
       default: if (/^Digit[1-6]$/.test(e.code)) act.slot(+e.code[5] - 1);
     }
@@ -220,7 +226,7 @@ function bindInput() {
       if (e.button === 0) { clearTimeout(dragT); dragT = setTimeout(() => { dragT = 0; if (dragging && dragMoved < 6) { mouse.l = true; mouse.lEdge = true; } }, 150); }
       if (e.button === 2) mouse.r = true; return;
     }
-    if (e.button === 0) { mouse.l = true; mouse.lEdge = true; } if (e.button === 2) mouse.r = true;
+    if (e.button === 0) { mouse.l = true; mouse.lEdge = true; } if (e.button === 2) mouse.r = true; if (e.button === 1) { e.preventDefault(); act.ping(); }
   });
   window.addEventListener('mouseup', e => {
     if (dragging && e.button === 0 && dragT) { clearTimeout(dragT); dragT = 0; if (dragMoved < 6) { mouse.l = true; mouse.lEdge = true; fireRel = true; } }  // quick click = one shot
@@ -322,6 +328,7 @@ function initTouch() {
   mk(actions, 'crouch', 'CROUCH', '', P(148, 6, 48), { down: () => { touchCrouchEdge = true; const a = G.player; const sliding = a && a.speedNow > 6.4; touchCrouch = sliding ? touchCrouch : !touchCrouch; TB.crouch.classList.toggle('on', touchCrouch); G.haptic && G.haptic(12); } });
   mk(actions, 'build', 'BUILD', '', P(13, 154, 50), { down: () => { const a = G.player; if (!a || !a.alive) return; if (a.buildMode) act.build(a.buildType); else act.build(a.buildType || 'wall'); } });
   mk(actions, 'emote', 'EMOTE', '', P(148, 116, 44), { down: () => openEmotes(true) });
+  mk(actions, 'ping', 'PING', '', P(204, 6, 42), { down: () => act.ping() });
   mk(actions, 'use', '<b>E</b><span>USE</span>', 'ctx off', P(88, 126, 54), { down: () => act.interact() });
   mk(actions, 'air', 'DROP', 'ctx off', P(13, 90, 54), { down: () => act.jump() });
   /* ---- build panel: wall/floor/ramp/roof, material cycle, edit ---- */
@@ -365,7 +372,7 @@ const setTxt = (id, html) => { const e = TB[id]; if (e && tsig['t' + id] !== htm
 function touchUpdate() {
   const a = G.player; if (!a) return; const alive = a.alive, ground = alive && a.state === 'ground', veh = ground && !!a.vehicle, onFoot = ground && !a.vehicle;
   const bus = alive && a.state === 'bus' && G.bus.active, fall = alive && a.state === 'freefall';
-  for (const id of ['fire', 'aim', 'reload', 'build', 'emote', 'sprint', 'crouch']) setOff(id, !onFoot); if (TB.crouch) { TB.crouch.innerHTML = a.slide ? 'SLIDE' : 'CROUCH'; TB.crouch.classList.toggle('on', touchCrouch || !!a.slide); }
+  for (const id of ['fire', 'aim', 'reload', 'build', 'emote', 'sprint', 'crouch']) setOff(id, !onFoot); setOff('ping', !(ground || a.state === 'glide')); if (TB.crouch) { TB.crouch.innerHTML = a.slide ? 'SLIDE' : 'CROUCH'; TB.crouch.classList.toggle('on', touchCrouch || !!a.slide); }
   setOff('jump', !onFoot);
   setOff('air', !(bus || fall)); if (bus) setTxt('air', 'DROP'); else if (fall) setTxt('air', 'GLIDE');
   const tg = promptTarget && !state.mapOpen && ground ? promptTarget : null; setOff('use', !tg);
@@ -479,9 +486,9 @@ function updateCamera(dt) {
   if (G.debug && G.debug.cam) { const c = G.debug.cam; camera.position.set(c[0], c[1], c[2]); camera.lookAt(c[3], c[4], c[5]); }
   fovCur += (fovT - fovCur) * Math.min(1, dt * 10); if (Math.abs(camera.fov - fovCur) > 0.05) { camera.fov = fovCur; camera.updateProjectionMatrix(); }
   // follow lights / sky
-  sky.position.copy(camera.position); sunDisc.position.set(camera.position.x + 1400 * 0.45, camera.position.y + 1400 * 0.75, camera.position.z + 1400 * 0.3);
+  sky.position.copy(camera.position); { const sd = G.sunDir; sunDisc.position.set(camera.position.x + 1400 * sd.x, camera.position.y + 1400 * sd.y, camera.position.z + 1400 * sd.z); }
   const fx = state.phase === 'playing' && G.view ? G.view : null; const tx = fx ? fx.x : 0, tz = fx ? fx.z : 0, ty = fx ? fx.y : 0;
-  sun.position.set(tx + 60, ty + 100, tz + 40); sun.target.position.set(tx, ty, tz); sun.target.updateMatrixWorld();
+  sun.position.set(tx + G.sunDir.x * 130, ty + G.sunDir.y * 130, tz + G.sunDir.z * 130); sun.target.position.set(tx, ty, tz); sun.target.updateMatrixWorld();
   G.Audio.L.x = camera.position.x; G.Audio.L.y = camera.position.y; G.Audio.L.z = camera.position.z; G.Audio.L.yaw = yaw;
 }
 
@@ -562,8 +569,8 @@ function frame(ts) {
   if (state.phase === 'loading') return;
   if (state.phase === 'lobby') { pvRender(dt); return; }
   if (!state.paused && !state.helpOpen) simStep(dt);
-  { const vw = G.view || G.player; G.Audio.ambTick(dt, vw.y, vw.speedNow || 0); } updateCamera(dt); updateGhost(); updateLootViz(dt); updateChestFX(dt); updateCritMark(); updatePieceHp(dt); updateCull(dt); G.World.cullTrees(camera, G.cullFar);
-  uiT -= dt; G.UI.update(dt); if (G.touchOn) touchUpdate(); G.UI.drawMini(); if (state.mapOpen) G.UI.drawBig();
+  { const vw = G.view || G.player; G.Audio.ambTick(dt, vw.y, vw.speedNow || 0); } updateCamera(dt); updateGhost(); updateLootViz(dt); updateChestFX(dt); if (G.W5) G.W5.update(dt, camera); updateCritMark(); updatePieceHp(dt); updateCull(dt); G.World.cullTrees(camera, G.cullFar);
+  uiT -= dt; G.UI.update(dt); if (G.touchOn) touchUpdate(); G.UI.drawMini(); G.UI.drawCompass(); if (state.mapOpen) G.UI.drawBig();
   renderer.render(scene, camera);
 }
 

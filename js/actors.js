@@ -254,7 +254,7 @@ G.harvest = function (a, ox, oy, oz, dx, dy, dz) {
     let cx = r.x + (n[0] ? 0 : tx * ox) + n[0] * 0.05, cy = r.y + (n[1] ? 0 : oy * ty), cz = r.z + (n[2] ? 0 : tz * ox) + n[2] * 0.05; if (n[1]) { cx += ox; cz += oy; }
     cx = G.clamp(cx, b.x0 - 0.06, b.x1 + 0.06); cy = G.clamp(cy, b.y0 + 0.2, b.y1 - 0.1); cz = G.clamp(cz, b.z0 - 0.06, b.z1 + 0.06); b.crit = [cx, cy, cz, n]; if (a.isPlayer) G.critBox = b;
   }
-  if (b.kind === 'tree') { b.hp -= 1; amt = 17; mat = 'wood'; FX.burst(r.x, r.y, r.z, 0x6fd24a, 5, 4, 0.2, 0.6, 8); FX.burst(r.x, r.y, r.z, 0x8a5a33, 3, 3, 0.15, 0.5, 10); if (b.hp <= 0) { FX.burst(b.tree.x, b.tree.y + 4, b.tree.z, 0x58c43f, 14, 8, 0.3, 0.9, 6); G.World.destroyBox(b); } }
+  if (b.kind === 'tree') { b.hp -= 1; amt = 17; mat = 'wood'; if (G.leafBurst && b.tree) G.leafBurst(b.tree.x, b.tree.y + 2, b.tree.z); FX.burst(r.x, r.y, r.z, 0x6fd24a, 5, 4, 0.2, 0.6, 8); FX.burst(r.x, r.y, r.z, 0x8a5a33, 3, 3, 0.15, 0.5, 10); if (b.hp <= 0) { FX.burst(b.tree.x, b.tree.y + 4, b.tree.z, 0x58c43f, 14, 8, 0.3, 0.9, 6); G.World.destroyBox(b); } }
   else if (b.kind === 'rock') { b.hp -= 1; amt = 15; mat = 'stone'; FX.burst(r.x, r.y, r.z, 0xaaaaaa, 6, 5, 0.18, 0.5, 10); if (b.hp <= 0) { FX.debris(r.x, r.y, r.z, 0x9ea2ad, 14); G.World.destroyBox(b); } }
   else if (b.destructible || b.piece) { amt = 10; FX.burst(r.x, r.y, r.z, b.col || 0xd9a05b, 5, 4, 0.18, 0.5, 10); G.damageBox(b, 22, a); }
   else { FX.burst(r.x, r.y, r.z, 0xcccccc, 3, 3, 0.1, 0.3, 10); G.Audio.at('harvest', r.x, r.y, r.z, 0.4); return; }

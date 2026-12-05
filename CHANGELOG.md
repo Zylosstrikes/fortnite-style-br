@@ -1,6 +1,6 @@
 # Stormfall Royale - Update 5 changelog
 
-169 changes in this update, grouped by area. Every line is a real change in the game code or assets.
+205 changes in this update, grouped by area. Every line is a real change in the game code or assets.
 
 ## Bugs & stability
 
@@ -179,24 +179,63 @@
 158. 34 olive ammo boxes are placed around the island with ammo and sometimes a gadget.
 159. Ammo boxes have their own original crate model with a hinged lid.
 
+## Map & world
+
+160. Each match now picks a time of day: Midday, Morning, Golden Hour or Overcast, each with its own sky, sun, light and fog colors.
+161. The sun disc, sun direction and shadows follow the chosen time of day instead of being fixed.
+162. Overcast matches hide the sun disc and bring the fog in closer.
+163. Water highlights follow the time-of-day sun direction.
+164. Lightning bolts strike along the storm wall near you, with thunder that arrives later the farther away it struck.
+165. Close lightning (or being inside the storm) briefly flashes the scene.
+166. Purple rain streaks fall around you while you are inside the storm.
+167. Small flocks of birds circle over the island.
+168. Grass tufts now grow around you on grassy ground (kept off roads and town plazas, off in low quality).
+169. Patches of wildflowers appear in grassy areas around you.
+170. 25 street lamps line the roads between locations, and their lamps glow at Golden Hour and in Overcast matches.
+171. Wooden signposts with the location name stand at the edge of every named location.
+172. An "ENTERING <location>" banner slides in when you walk or glide into a named location.
+173. Sprinting on sand or snow kicks up little dust or snow puffs (for bots too).
+174. Hitting a tree with the pickaxe shakes loose falling leaves.
+175. New ping: press B or middle mouse (PING button on touch) to mark a spot, or the loot or chest you are looking at.
+176. Pings show as a pulsing marker in the world with the item name and live distance, and vanish after 20 seconds (max 3).
+177. Pings appear on the minimap as cyan diamonds.
+178. New compass strip at the top of the screen with headings and degree ticks.
+179. The compass shows markers for your pings, your map marker and the next safe zone when you are outside it.
+180. A "SAFE ZONE ###m" readout shows how far you are from the next safe zone.
+181. The minimap now shows a view cone for the direction you are facing.
+
 ## Models & animation
 
-160. Eliminated characters shrink into a burst of sparks after about 2.5 s instead of vanishing at 8 s
+182. Eliminated characters shrink into a burst of sparks after about 2.5 s instead of vanishing at 8 s
 
 ## Lobby & menus
 
-161. New PATCH NOTES button in the lobby (or press P) showing this numbered changelog
-162. Patch notes have a search box to filter changes by word or area
+183. New PATCH NOTES button in the lobby (or press P) showing this numbered changelog
+184. Patch notes have a search box to filter changes by word or area
 
 ## HUD & mobile
 
-163. Touch CROUCH button: tap to crouch, tap while sprinting to slide (label switches to SLIDE)
-164. Key hints and the controls screen list crouch/slide, ledge climbing and short hops
-165. Haptics: supported phones vibrate on damage, eliminations and the crouch button
+185. Touch CROUCH button: tap to crouch, tap while sprinting to slide (label switches to SLIDE)
+186. Key hints and the controls screen list crouch/slide, ledge climbing and short hops
+187. Haptics: supported phones vibrate on damage, eliminations and the crouch button
 
 ## Audio
 
-166. New stone, metal and snow footstep sounds
-167. New elimination confirm sound
-168. Bullet whiz sound when enemy shots pass close to your head
-169. New sounds for eating berries, the Hop Fizz boing and the smoke canister hiss.
+188. New stone, metal and snow footstep sounds
+189. New elimination confirm sound
+190. Bullet whiz sound when enemy shots pass close to your head
+191. New sounds for eating berries, the Hop Fizz boing and the smoke canister hiss.
+192. Distant sounds (gunfire, explosions, building) are now muffled with a low-pass filter so you can tell near from far.
+193. A low storm rumble grows louder as you approach the storm wall and fills in when you are inside it.
+194. You hear gentle water lapping when you are near the shore.
+195. Insects chirp softly during Golden Hour matches.
+196. Thunder sound for storm lightning.
+197. New procedural lobby music: a four-chord loop with pads, bass, arpeggio and soft drums, generated live (no audio files).
+198. Lobby music starts on your first click or key press and stops when the match begins.
+199. Menu buttons give a soft tick when you hover them with a mouse.
+200. The last five seconds before the storm moves are counted down with beeps.
+201. New victory fanfare and a separate defeat sting at the end of a match.
+202. Storm, water and insect ambience fade out when the match ends.
+203. A chime plays when you enter a named location and when you ping.
+204. Sound effects and music now run through separate volume channels (ready for the new volume sliders).
+205. Vehicle engine and wind ambience now follow the sound effects volume.

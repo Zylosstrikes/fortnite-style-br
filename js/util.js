@@ -22,19 +22,22 @@ G.fbm = function (x, z, oct) { let s = 0, a = 0.5, f = 1, n = 0; for (let i = 0;
 
 /* ---------- Audio (WebAudio beeps + noise) ---------- */
 G.Audio = (function () {
-  let ctx = null, master = null, noiseBuf = null, muted = false, voices = 0, engine = null, amb = null;
+  let ctx = null, master = null, noiseBuf = null, muted = false, voices = 0, engine = null, amb = null, sfx = null, mus = null, far = null, bus = null, loops = {}, music = null;
+  const VOL = { master: 1, music: 0.6, sfx: 1 };
   const L = { x: 0, y: 0, z: 0, yaw: 0 };
   function init() {
     if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
     try {
       ctx = new (window.AudioContext || window.webkitAudioContext)();
-      master = ctx.createGain(); master.gain.value = 0.45; master.connect(ctx.destination);
+      master = ctx.createGain(); master.gain.value = 0.45 * VOL.master; master.connect(ctx.destination);
+      sfx = ctx.createGain(); sfx.gain.value = VOL.sfx; sfx.connect(master); mus = ctx.createGain(); mus.gain.value = VOL.music; mus.connect(master);
+      far = ctx.createBiquadFilter(); far.type = 'lowpass'; far.frequency.value = 900; far.Q.value = 0.4; far.connect(sfx); bus = sfx; // v5: distant sounds go through a muffling low-pass
       noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
       const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     } catch (e) { ctx = null; }
   }
   function route(g, pan) {
-    if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = G.clamp(pan || 0, -1, 1); g.connect(p); p.connect(master); } else g.connect(master);
+    const out = bus || master; if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = G.clamp(pan || 0, -1, 1); g.connect(p); p.connect(out); } else g.connect(out);
   }
   function tone(f, dur, type, vol, slide, delay, pan) {
     if (!ctx || muted || voices > 40) return;
@@ -115,9 +118,17 @@ G.Audio = (function () {
     pk_ammo: (v) => { for (let i = 0; i < 3; i++) tone(2000 + i * 300, 0.03, 'triangle', 0.08 * v, 0, i * 0.04); },
     pk_heal: (v) => { tone(523, 0.1, 'sine', 0.2 * v); tone(784, 0.14, 'sine', 0.18 * v, 0, 0.07); },
     pk_gadget: (v) => { tone(440, 0.06, 'square', 0.1 * v); tone(330, 0.08, 'square', 0.1 * v, 0, 0.06); },
+    thunder: (v, p) => { noise(1.8, 0.7 * v, 300, 'lowpass', p, 0, 60); noise(0.4, 0.4 * v, 1400, 'lowpass', p, 0, 200); },
+    beep: (v) => { tone(880, 0.09, 'square', 0.12 * v); },
+    fanfare: (v) => { [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(f, i === 6 ? 0.7 : 0.16, 'triangle', 0.2 * v, 0, i * 0.12)); tone(262, 1.2, 'sine', 0.15 * v, 0, 0.6); },
+    defeat: (v) => { [392, 349, 311, 262].forEach((f, i) => tone(f, i === 3 ? 0.8 : 0.25, 'triangle', 0.16 * v, 0, i * 0.22)); },
+    hover: (v) => { tone(1400, 0.03, 'sine', 0.05 * v); },
+    ping: (v) => { tone(1046, 0.08, 'sine', 0.2 * v); tone(1568, 0.16, 'sine', 0.16 * v, 0, 0.07); },
+    poi: (v) => { tone(659, 0.2, 'sine', 0.1 * v); tone(988, 0.3, 'sine', 0.08 * v, 0, 0.12); },
+    puff: (v, p) => { noise(0.12, 0.08 * v, 700, 'lowpass', p); },
     pk_mats: (v) => { noise(0.06, 0.2 * v, 900, 'lowpass'); tone(500, 0.05, 'triangle', 0.1 * v, 0, 0.03); },
   };
-  const maxD = { dual: 120, shotgun: 160, sniper: 300, rocket: 220, explosion: 300, ar: 180, smg: 140, pistol: 120, reload: 30, build: 60, harvest: 50, break: 90, emote: 40, crash: 80, step: 25, steps: 25, stepb: 25, stepst: 25, stepm: 28, stepsn: 25, slide: 40, mantle: 30, whiz: 20, shieldbreak: 60, chest: 40, splash: 40, burst: 175, munch: 20, boing: 30, crit: 40, build_wood: 60, build_stone: 60, build_metal: 60, brk_wood: 90, brk_stone: 90, brk_metal: 90, edit: 40, smoke: 70, chesthum: 16 };
+  const maxD = { dual: 120, shotgun: 160, sniper: 300, rocket: 220, explosion: 300, ar: 180, smg: 140, pistol: 120, reload: 30, build: 60, harvest: 50, break: 90, emote: 40, crash: 80, step: 25, steps: 25, stepb: 25, stepst: 25, stepm: 28, stepsn: 25, slide: 40, mantle: 30, whiz: 20, shieldbreak: 60, chest: 40, splash: 40, burst: 175, munch: 20, boing: 30, crit: 40, build_wood: 60, build_stone: 60, build_metal: 60, brk_wood: 90, brk_stone: 90, brk_metal: 90, edit: 40, smoke: 70, chesthum: 16, thunder: 2000, puff: 18 };
   return {
     L, init, tone, noise, get ctx() { return ctx; },
     play(name, vol, pan, ex) { if (!ctx || muted) return; const f = S[name]; if (f) f(vol === undefined ? 1 : vol, pan || 0, ex); },
@@ -125,16 +136,45 @@ G.Audio = (function () {
       if (!ctx || muted) return; const dx = x - L.x, dz = z - L.z, dy = y - L.y; const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
       const md = maxD[name] || 100; if (d > md) return; const v = Math.pow(1 - d / md, 1.6) * (vol === undefined ? 1 : vol);
       const rx = Math.cos(L.yaw), rz = -Math.sin(L.yaw); const pan = d > 0.5 ? (dx * rx + dz * rz) / d : 0;
-      const f = S[name]; if (f) f(v, pan, ex);
+      const f = S[name]; if (f) { bus = d > md * 0.42 ? far : sfx; try { f(v, pan, ex); } finally { bus = sfx; } }
     },
-    toggleMute() { muted = !muted; if (master) master.gain.value = muted ? 0 : 0.45; return muted; },
+    toggleMute() { muted = !muted; if (master) master.gain.value = muted ? 0 : 0.45 * VOL.master; return muted; },
+    setVolumes(m, mu, s) { VOL.master = m; VOL.music = mu; VOL.sfx = s; if (!ctx) return; if (!muted) master.gain.value = 0.45 * m; mus.gain.value = mu; sfx.gain.value = s; },
+    get vol() { return VOL; },
+    /* v5 looping ambience beds: storm rumble, shoreline water, night insects; set(level 0..1) each frame */
+    loop(kind) {
+      if (!ctx) return null; if (loops[kind]) return loops[kind]; const g = ctx.createGain(); g.gain.value = 0; g.connect(sfx); let nodes = [];
+      if (kind === 'storm' || kind === 'water') { const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true; const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = kind === 'storm' ? 180 : 650;
+        const lfo = ctx.createOscillator(); lfo.frequency.value = kind === 'storm' ? 0.23 : 0.17; const lg = ctx.createGain(); lg.gain.value = kind === 'storm' ? 70 : 260; lfo.connect(lg); lg.connect(f.frequency); s.connect(f); f.connect(g); s.start(); lfo.start(); nodes = [s, lfo]; }
+      else if (kind === 'insects') { const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = 4300; const am = ctx.createGain(); am.gain.value = 0; const lfo = ctx.createOscillator(); lfo.type = 'square'; lfo.frequency.value = 14; const lg = ctx.createGain(); lg.gain.value = 0.5; lfo.connect(lg); lg.connect(am.gain); o.connect(am); am.connect(g); o.start(); lfo.start(); nodes = [o, lfo]; }
+      const L2 = { g, lvl: 0, max: kind === 'storm' ? 0.55 : kind === 'water' ? 0.22 : 0.03, set(v, dt) { L2.lvl += (v - L2.lvl) * Math.min(1, (dt || 0.05) * 2); g.gain.value = muted ? 0 : L2.lvl * L2.max; }, stop() { for (const n of nodes) try { n.stop(); } catch (e) { } g.disconnect(); delete loops[kind]; } };
+      loops[kind] = L2; return L2;
+    },
+    stopLoops() { for (const k in loops) loops[k].stop(); },
     get muted() { return muted; },
     engineStart() {
       if (!ctx || engine) return; const o = ctx.createOscillator(); o.type = 'sawtooth'; const g = ctx.createGain(); g.gain.value = 0.06;
-      const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 400; o.connect(f); f.connect(g); g.connect(master); o.start(); engine = { o, g };
+      const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 400; o.connect(f); f.connect(g); g.connect(sfx); o.start(); engine = { o, g };
     },
     engineSet(sp) { if (engine) { engine.o.frequency.value = 50 + sp * 4; engine.g.gain.value = muted ? 0 : 0.05 + sp * 0.002; } },
     engineStop() { if (engine) { try { engine.o.stop(); } catch (e) { } engine = null; } },
+    /* v5 procedural lobby music: a four-chord loop with pad, bass, arpeggio and soft drums, generated live (no audio files) */
+    musicStart() {
+      if (!ctx || music) return; const bpm = 104, beat = 60 / bpm; const prog = [[0, 4, 7], [-3, 0, 4], [5, 9, 12], [7, 11, 14]]; const root = 220 * Math.pow(2, -2 / 12); let step = 0, next = ctx.currentTime + 0.1;
+      const nt = (semi) => root * Math.pow(2, semi / 12);
+      const voice = (f, t, dur, type, vol, cut) => { const o = ctx.createOscillator(); o.type = type; o.frequency.value = f; const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + Math.min(0.06, dur * 0.3)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        let n = o; if (cut) { const f2 = ctx.createBiquadFilter(); f2.type = 'lowpass'; f2.frequency.value = cut; o.connect(f2); n = f2; } n.connect(g); g.connect(mus); o.start(t); o.stop(t + dur + 0.05); };
+      const hit = (t, fc, vol, dur) => { const s = ctx.createBufferSource(); s.buffer = noiseBuf; const f = ctx.createBiquadFilter(); f.type = fc > 2000 ? 'highpass' : 'lowpass'; f.frequency.value = fc; const g = ctx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); s.connect(f); f.connect(g); g.connect(mus); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.02); };
+      const kick = (t) => { const o = ctx.createOscillator(); o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.18); const g = ctx.createGain(); g.gain.setValueAtTime(0.32, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22); o.connect(g); g.connect(mus); o.start(t); o.stop(t + 0.25); };
+      const tick = () => { if (!music) return; while (next < ctx.currentTime + 0.25) { const bar = Math.floor(step / 8) % 4, ch = prog[bar], s8 = step % 8, t = next;
+          if (s8 === 0) for (const n of ch) voice(nt(n), t, beat * 4.1, 'sawtooth', 0.018, 1100);
+          if (s8 % 2 === 0) voice(nt(ch[0] - 12), t, beat * 0.9, 'triangle', 0.09, 600);
+          voice(nt(ch[s8 % 3] + 12 + (s8 >= 6 ? 12 : 0)), t, beat * 0.45, 'triangle', 0.035, 3000);
+          if (s8 === 0 || s8 === 4) kick(t); if (s8 === 2 || s8 === 6) hit(t, 1800, 0.08, 0.14); hit(t, 7000, 0.025, 0.04);
+          step++; next += beat / 2; } };
+      music = setInterval(tick, 90); tick();
+    },
+    musicStop() { if (music) { clearInterval(music); music = null; } },
     lobbyMusic() {
       if (!ctx) return; const notes = [262, 330, 392, 330, 294, 370, 440, 370]; let i = 0;
       G._music = setInterval(() => { if (muted) return; tone(notes[i % 8], 0.4, 'triangle', 0.07, 0); if (i % 4 === 0) tone(notes[i % 8] / 2, 0.8, 'sine', 0.08); i++; }, 380);
@@ -143,7 +183,7 @@ G.Audio = (function () {
     /* ambience: looping filtered wind (louder when high / fast) + occasional birds near the ground */
     ambientStart() {
       if (!ctx || amb) return; const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true; const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 420; const g = ctx.createGain(); g.gain.value = 0.0;
-      const lfo = ctx.createOscillator(); lfo.frequency.value = 0.11; const lg = ctx.createGain(); lg.gain.value = 140; lfo.connect(lg); lg.connect(f.frequency); s.connect(f); f.connect(g); g.connect(master); s.start(); lfo.start(); amb = { s, g, f, lfo, t: 3, base: 0.03 };
+      const lfo = ctx.createOscillator(); lfo.frequency.value = 0.11; const lg = ctx.createGain(); lg.gain.value = 140; lfo.connect(lg); lg.connect(f.frequency); s.connect(f); f.connect(g); g.connect(sfx); s.start(); lfo.start(); amb = { s, g, f, lfo, t: 3, base: 0.03 };
     },
     ambientStop() { if (amb) { try { amb.s.stop(); amb.lfo.stop(); } catch (e) { } amb = null; } },
     ambTick(dt, alt, speed) {

@@ -283,6 +283,7 @@ const W = G.World = {
   batchMat: null, scene: null, mapCanvas: null,
 };
 
+W.roadDist = roadDist;
 W.addChest = function (x, y, z, yaw, bld, style, rar) {
   style = style || (Math.random() < 0.3 ? 'metal' : 'wood'); rar = rar === undefined ? G.chestRarity(style) : rar;
   const grp = G.makeChest(style, rar); grp.position.set(x, y, z); grp.rotation.y = yaw; W.scene.add(grp);

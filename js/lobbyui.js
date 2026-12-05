@@ -16,6 +16,10 @@ function careerFill() {
   $('careerBody').innerHTML = '<div class="cr-big"><b>' + nm.replace(/[<>&]/g, '') + '</b><span>Level ' + l.level + '</span></div><div class="cr-bar"><i style="width:' + (l.into / l.need * 100) + '%"></i></div><div class="lnote">' + l.into + ' / ' + l.need + ' XP to the next level. Earn XP by surviving, eliminating players and winning matches.</div>';
 }
 function init() {
+  // v5: procedural lobby music starts on the first tap/click in the lobby (browsers block audio before a gesture); hover ticks on menu buttons
+  const startMusic = () => { const st = G.debug && G.debug.state; if (st && st.phase !== 'lobby') return; try { G.Audio.init(); if ((G.settings.music === undefined ? 0.6 : G.settings.music) > 0) G.Audio.musicStart(); } catch (e) { } };
+  document.addEventListener('pointerdown', startMusic, { once: true }); document.addEventListener('keydown', startMusic, { once: true });
+  document.addEventListener('pointerover', e => { if (e.pointerType !== 'mouse' || !e.target.closest) return; const b = e.target.closest('#lobby button, #lobby .ntab, #lobby .of, #lobby .pk, #end button, #pause button'); if (b && b !== U._hov) { U._hov = b; try { G.Audio.play('hover', 0.7); } catch (_) { } } });
   document.querySelectorAll('.ntab').forEach(b => b.addEventListener('click', () => show(b.dataset.tab)));
   document.querySelectorAll('.ltab').forEach(b => b.addEventListener('click', () => { document.querySelectorAll('.ltab').forEach(x => x.classList.toggle('sel', x === b)); document.querySelectorAll('.lpane').forEach(p => p.classList.toggle('hidden', p.dataset.lp !== b.dataset.lt)); }));
   const eg = $('emoteGrid'); if (eg) { EMOTES().forEach((n, i) => { const b = document.createElement('button'); b.dataset.e = n; b.innerHTML = '<i>' + (i + 1) + '</i>' + ((G.Anim && G.Anim.labels[n]) || n.toUpperCase()); b.onclick = () => { eg.querySelectorAll('button').forEach(x => x.classList.toggle('sel', x === b)); if (G.Anim) G.Anim.lobbyPlay(n, { hold: true }); }; eg.appendChild(b); });

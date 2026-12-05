@@ -39,6 +39,7 @@ UI.init = function () {
   // hooks
   const H = G.hooks;
   H.msg = t => UI.toast(t, 1600, true);
+  H.poiEnter = p => { const b = $('poiBanner'); b.innerHTML = '<small>ENTERING</small>' + p.name.toUpperCase(); b.classList.remove('on'); void b.offsetWidth; b.classList.add('on'); G.Audio.play('poi', 0.8); };
   H.buff = (a, name, dur) => { if (a.isPlayer) UI.toast(name.toUpperCase() + ' for ' + dur + 's', 1600, true); };
   H.pickup = it => UI.toast('Picked up ' + G.itemName(it), 1400, true);
   H.harvest = (m, n, crit) => { if (n > 0) { const f = document.createElement('div'); f.className = 'hvf' + (crit ? ' crit' : ''); f.textContent = '+' + n + ' ' + m.toUpperCase() + (crit ? ' WEAK POINT!' : ''); f.style.left = (52 + Math.random() * 4) + '%'; $('hud').appendChild(f); setTimeout(() => f.remove(), 900); }
@@ -110,6 +111,7 @@ UI.update = function (dt) {
   const S = G.storm; if (S) {
     $('stormText').textContent = S.stage === 'wait' ? (S.phase === 0 ? 'Storm forming — closes in' : 'Storm shrinks in') : S.stage === 'shrink' ? 'Storm is closing' : 'Final storm'; $('stormTime').textContent = S.stage === 'done' ? '--' : mmss(S.left);
     const inStorm = Math.hypot(p.x - S.cx, p.z - S.cz) > S.r; $('stormFx').classList.toggle('on', inStorm && p.alive);
+    { const dz = S.stage === 'done' ? 0 : Math.hypot(p.x - S.nx, p.z - S.nz) - S.nr; setHTML($('zoneDist'), 'zd', dz > 0 && p.alive && p.state !== 'bus' ? 'SAFE ZONE ' + Math.round(dz) + 'm' : ''); } // v5 distance to the next safe zone
   }
   // crosshair: shape per item + bloom that shows the real current spread
   { const cr = $('cross'), W_ = it && it.type === 'weapon' ? G.WEAPONS[it.w] : null; const shape = p.buildMode ? 'build' : !W_ ? 'dot' : it.w === 'shotgun' ? 'sg' : '';
@@ -126,6 +128,18 @@ UI.update = function (dt) {
 };
 
 /* ---------- minimap ---------- */
+/* v5 compass strip: heading ticks + markers for pings, your map marker and the safe zone */
+UI.drawCompass = function () {
+  const cv = $('compass'); if (!cv) return; const p = G.view || G.player; const show = p && p.alive && G.debug.state.phase === 'playing' && p.state !== 'bus'; cv.style.display = show ? 'block' : 'none'; if (!show) return;
+  const c = cv.getContext('2d'), Wd = cv.width, Hd = cv.height; c.clearRect(0, 0, Wd, Hd); const hd = ((-(p.yaw || 0) * 180 / Math.PI) % 360 + 360) % 360, ppd = Wd / 180;
+  c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(0, 0, Wd, Hd); c.textAlign = 'center'; c.textBaseline = 'middle';
+  for (let d = Math.floor((hd - 90) / 15) * 15; d <= hd + 90; d += 15) { const x = Wd / 2 + (d - hd) * ppd, dd = ((d % 360) + 360) % 360; const lab = { 0: 'N', 45: 'NE', 90: 'E', 135: 'SE', 180: 'S', 225: 'SW', 270: 'W', 315: 'NW' }[dd];
+    if (lab) { c.fillStyle = lab === 'N' ? '#ffd23a' : '#fff'; c.font = 'bold ' + (lab.length === 1 ? 14 : 11) + 'px system-ui'; c.fillText(lab, x, Hd / 2); } else { c.fillStyle = 'rgba(255,255,255,.6)'; c.fillRect(x - 0.5, Hd - 8, 1, 6); c.font = '9px system-ui'; c.fillText(dd, x, 7); } }
+  const mark = (x, z, col) => { let b = Math.atan2(x - p.x, -(z - p.z)) * 180 / Math.PI; let df = ((b - hd + 540) % 360) - 180; df = G.clamp(df, -88, 88); const sx = Wd / 2 + df * ppd; c.fillStyle = col; c.beginPath(); c.moveTo(sx, Hd - 1); c.lineTo(sx - 5, Hd - 9); c.lineTo(sx + 5, Hd - 9); c.fill(); };
+  if (G.W5) for (const pg of G.W5.pings) mark(pg.x, pg.z, '#4dffd2'); if (G.waypoint) mark(G.waypoint.x, G.waypoint.z, '#4de3ff');
+  const St = G.storm; if (St && St.stage !== 'done' && Math.hypot(p.x - St.nx, p.z - St.nz) > St.nr) mark(St.nx, St.nz, '#ffffff');
+  c.fillStyle = '#fff'; c.fillRect(Wd / 2 - 1, 0, 2, 5);
+};
 UI.drawMini = function () {
   const p = G.view || G.player; if (!p) return; const cv = $('mini'), c = cv.getContext('2d'), S = cv.width; const src = G.World.mapCanvas; if (!src) return;
   const span = 360, k = S / span; c.save(); c.clearRect(0, 0, S, S); c.fillStyle = '#1b6a9a'; c.fillRect(0, 0, S, S);
@@ -140,6 +154,8 @@ UI.drawMini = function () {
   const B = G.bus; if (B && B.active) { c.strokeStyle = 'rgba(255,230,80,.8)'; c.setLineDash([6, 6]); c.lineWidth = 2; c.beginPath(); c.moveTo(wx(B.sx), wz(B.sz)); c.lineTo(wx(B.ex), wz(B.ez)); c.stroke(); c.setLineDash([]); c.fillStyle = '#ffd83a'; c.beginPath(); c.arc(wx(B.x), wz(B.z), 6, 0, 6.3); c.fill(); c.strokeStyle = '#000'; c.lineWidth = 1; c.stroke(); }
   for (const ch of G.chests) { if (ch.opened || ch.kind === 'ammobox') continue; const dx = ch.x - p.x, dz = ch.z - p.z; const big = ch.kind === 'llama' || ch.kind === 'truck'; if (Math.abs(dx) < span / 2 - 4 && Math.abs(dz) < span / 2 - 4 && (big || dx * dx + dz * dz < 140 * 140)) { if (ch.kind === 'llama') { c.fillStyle = '#ff5fb0'; c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.beginPath(); c.arc(wx(ch.x), wz(ch.z), 6, 0, 6.3); c.fill(); c.stroke(); } else if (ch.kind === 'truck') { c.fillStyle = '#c08aff'; c.fillRect(wx(ch.x) - 4, wz(ch.z) - 4, 8, 8); } else { c.fillStyle = ch.style === 'metal' ? '#4de3ff' : '#ffd23a'; c.fillRect(wx(ch.x) - 2, wz(ch.z) - 2, 4, 4); } } }
   if (G.Extras) { for (const q of G.Extras.camps) { const dx = q.x - p.x, dz = q.z - p.z; if (Math.abs(dx) < span / 2 - 4 && Math.abs(dz) < span / 2 - 4) { c.fillStyle = '#ff8a2a'; c.beginPath(); c.arc(wx(q.x), wz(q.z), 3, 0, 6.3); c.fill(); } } for (const q of G.Extras.rifts) { const dx = q.x - p.x, dz = q.z - p.z; if (Math.abs(dx) < span / 2 - 5 && Math.abs(dz) < span / 2 - 5) { c.fillStyle = '#b8a8ff'; c.beginPath(); c.moveTo(wx(q.x), wz(q.z) - 5); c.lineTo(wx(q.x) + 4, wz(q.z)); c.lineTo(wx(q.x), wz(q.z) + 5); c.lineTo(wx(q.x) - 4, wz(q.z)); c.fill(); } } }
+  if (G.W5) for (const pg of G.W5.pings) { let x = G.clamp(wx(pg.x), 7, S - 7), z = G.clamp(wz(pg.z), 7, S - 7); c.fillStyle = '#4dffd2'; c.strokeStyle = '#003'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x, z - 6); c.lineTo(x + 5, z); c.lineTo(x, z + 6); c.lineTo(x - 5, z); c.closePath(); c.fill(); c.stroke(); }
+  { c.save(); c.translate(S / 2, S / 2); c.rotate(-(p.yaw || 0)); c.fillStyle = 'rgba(255,255,255,.16)'; c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, 46, -Math.PI / 2 - 0.55, -Math.PI / 2 + 0.55); c.closePath(); c.fill(); c.restore(); } // v5 view cone
   if (G.waypoint) { let x = wx(G.waypoint.x), z = wz(G.waypoint.z); x = G.clamp(x, 8, S - 8); z = G.clamp(z, 8, S - 8); c.fillStyle = '#4de3ff'; c.beginPath(); c.moveTo(x, z + 8); c.lineTo(x - 6, z - 6); c.lineTo(x + 6, z - 6); c.fill(); }
   // player
   if (p.state !== 'bus') { c.save(); c.translate(S / 2, S / 2); c.rotate(Math.atan2(-Math.cos(p.yaw), -Math.sin(p.yaw)) + Math.PI / 2); c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, -9); c.lineTo(7, 8); c.lineTo(0, 4); c.lineTo(-7, 8); c.closePath(); c.fill(); c.stroke(); c.restore(); }
@@ -187,7 +203,7 @@ UI.showEnd = function (win, pl, byName, canSpec) {
     const fill = $('xpFill'); setTimeout(() => { if (xr.levelUp) { fill.style.width = '100%'; setTimeout(() => { fill.style.transition = 'none'; fill.style.width = '0%'; requestAnimationFrame(() => { fill.style.transition = 'width .9s'; fill.style.width = endW + '%'; }); }, 1000); } else fill.style.width = endW + '%'; }, 250);
     if (xr.levelUp) { const bd = $('lvlBadge'); $('lvlBadgeNum').textContent = xr.la.level; bd.classList.remove('hidden'); bd.style.animation = 'none'; void bd.offsetWidth; bd.style.animation = ''; setTimeout(() => G.Audio.play('levelup'), 600); }
     UI.refreshLevel(); }
-  G.Audio.play(win ? 'victory' : 'elim');
+  G.Audio.play(win ? 'fanfare' : 'defeat'); G.Audio.stopLoops();
 };
 UI.hideEnd = function () { $('end').classList.add('hidden'); };
 })();
